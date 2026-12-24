@@ -9,6 +9,8 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | Step | Kaam | Week | Date | Status |
 |---|---|---|---|---|
 | 1 | Docker setup chalana, migrate aur health check | Week 1 se pehle | 24 Dec 2026 | Done |
+| 2 | Git repo banana aur GitHub par push | Week 1 se pehle | 24 Dec 2026 | Done |
+| 3 | Register, login aur refresh API | Week 1 | 24 Dec 2026 | Done |
 
 ---
 
@@ -66,3 +68,111 @@ Koi error nahi aaya. Koi code change nahi karna pada.
 - **Health check:** Ye MySQL par `SELECT 1` aur Redis par `ping` chalata hai. Isse pata chalta hai ki Django dono se connect ho pa raha hai, sirf ye nahi ki server on hai.
 - **Start order:** Backend tabhi start hota hai jab MySQL `healthy` ho. Warna Django database ready hone se pehle connect karne ki koshish karta.
 - **Migrations:** Django models ko database tables mein badalti hain.
+
+---
+
+## Step 2: Git repo aur GitHub par push
+
+**Date:** 24 December 2026
+
+### Kya kiya
+
+1. GitHub par khaali public repo `api-impact-monitor` banaya.
+2. Project folder mein Git shuru kiya aur saari files add ki.
+3. Commit se pehle check kiya ki `.env` list mein nahi hai.
+4. Pehla commit banaya aur GitHub par push kiya.
+
+### Kyun kiya
+
+Code ka backup rahe, har step ki history bane, aur recruiters project dekh sakein.
+
+### Commands
+
+```bash
+git init
+git add .
+git status
+git commit -m "Set up Docker, Django and React project"
+git remote add origin https://github.com/Nitinpatel2532/api-impact-monitor.git
+git push -u origin main
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pehla commit | `ba3a2de`, 87 files |
+| GitHub | Local aur GitHub par same commit hai |
+| `.env` | GitHub par nahi gayi |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `.gitignore` | Batata hai ki kaunsi files Git mein nahi jaani chahiye, jaise `.env` |
+| `.env.example` | Dikhata hai ki `.env` mein kaunsi values chahiye |
+
+### Kya seekha
+
+- **Commit aur push:** Commit changes ko computer par save karta hai, push unhe GitHub par bhejta hai.
+- **`.env` kyun nahi:** Isme passwords aur secret key hoti hai. Ek baar push ho jaaye to file delete karne ke baad bhi purani history mein rehti hai.
+- **Khaali repo kyun:** GitHub par README pehle se hota to dono jagah ki history alag hoti aur pehla push reject ho jaata.
+
+---
+
+## Step 3: Register, login aur refresh API
+
+**Date:** 24 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| POST | `/api/auth/register/` | Email aur password se naya account |
+| POST | `/api/auth/login/` | Access aur refresh token deta hai |
+| POST | `/api/auth/refresh/` | Refresh token se naya access token |
+
+### Kyun kiya
+
+Aage har endpoint kisi ek user ka hoga. Isliye pehle pata hona chahiye ki request kaunsa user bhej raha hai.
+
+### Commands
+
+```bash
+docker compose exec backend pytest -v
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 18 tests, sab pass (16 naye) |
+| Register | `201`, response mein password nahi aata |
+| Same email dobara | `400` |
+| Login | `200`, dono tokens mile |
+| Galat password | `401` |
+| Refresh | `200`, naya access token mila |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/accounts/serializers.py` | Email aur password check karta hai, user banata hai |
+| `backend/accounts/views.py` | Register aur login views |
+| `backend/accounts/urls.py` | Teeno auth URLs |
+| `backend/tests/test_auth.py` | Auth ke tests |
+
+### Kya seekha
+
+- **Password hashing:** `create_user` password ko hash karke save karta hai. Asli password database mein kabhi nahi jaata.
+- **Do tokens kyun:** Access token 30 minute chalta hai, to chori hone par nuksaan kam hota hai. Refresh token 7 din chalta hai, isliye user ko baar-baar login nahi karna padta.
+- **`AllowAny`:** Baaki har API login maangti hai. Register ko khula rakhna padta hai, kyunki naye user ke paas token nahi hota.
+- **Lowercase email:** Local MySQL chhote-bade letters ko same maanta hai, lekin har database aisa nahi karta. Isliye register aur login dono email ko lowercase karte hain.
