@@ -1,0 +1,11 @@
+# API Change Impact & Failure Detection Platform
+
+Monitors APIs, detects failures and breaking schema changes, and shows which app modules are affected.
+
+## Setup
+
+1. Install Docker Desktop and start it.
+2. Copy `.env.example` to `.env` if `.env` does not exist.
+3. Run `docker compose up -d --build`
+4. Run `docker compose exec backend python manage.py migrate`
+5. Open http://localhost:8000/api/health/
