@@ -11,6 +11,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 1 | Docker setup chalana, migrate aur health check | Week 1 se pehle | 24 Dec 2026 | Done |
 | 2 | Git repo banana aur GitHub par push | Week 1 se pehle | 24 Dec 2026 | Done |
 | 3 | Register, login aur refresh API | Week 1 | 24 Dec 2026 | Done |
+| 4 | Endpoint model aur CRUD API | Week 1 | 24 Dec 2026 | Done |
 
 ---
 
@@ -176,3 +177,67 @@ Koi error nahi aaya.
 - **Do tokens kyun:** Access token 30 minute chalta hai, to chori hone par nuksaan kam hota hai. Refresh token 7 din chalta hai, isliye user ko baar-baar login nahi karna padta.
 - **`AllowAny`:** Baaki har API login maangti hai. Register ko khula rakhna padta hai, kyunki naye user ke paas token nahi hota.
 - **Lowercase email:** Local MySQL chhote-bade letters ko same maanta hai, lekin har database aisa nahi karta. Isliye register aur login dono email ko lowercase karte hain.
+
+---
+
+## Step 4: Endpoint model aur CRUD API
+
+**Date:** 24 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET, POST | `/api/endpoints/` | Apne endpoints ki list, naya add karna |
+| GET, PATCH, DELETE | `/api/endpoints/{id}/` | Ek endpoint dekhna, edit, delete |
+
+1. `Endpoint` model aur uski migration banayi.
+2. Har user ko sirf uska apna data dikhaya.
+3. Headers ko database mein encrypt kiya. API response mein sirf header ke naam aate hain, values nahi.
+
+### Kyun kiya
+
+User yahin batata hai ki kaunsi API monitor karni hai. Aage ke saare features (checks, schema changes, alerts) isi model se judenge.
+
+### Commands
+
+```bash
+docker compose up -d
+docker compose exec backend python manage.py makemigrations endpoints
+docker compose exec backend python manage.py migrate
+docker compose exec backend pytest -v
+```
+
+`.env` mein nayi value `FIELD_ENCRYPTION_KEY` judi hai. `.env` badalne ke baad `docker compose up -d` chalana padta hai, tabhi container nayi value padhta hai.
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 35 tests, sab pass (17 naye) |
+| User B, User A ka endpoint khole, edit ya delete kare | `404` |
+| User B ki list | Khaali |
+| Bina login | `401` |
+| Database mein headers | Encrypted |
+
+### Errors aur fixes
+
+Project mein koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/endpoints/models.py` | `Endpoint` model |
+| `backend/endpoints/fields.py` | Headers ko encrypt aur decrypt karne wala field |
+| `backend/endpoints/serializers.py` | Data check karta hai, header values chhupata hai |
+| `backend/endpoints/views.py` | CRUD API aur user ka filter |
+| `backend/tests/test_endpoints.py` | Endpoint ke tests |
+
+### Kya seekha
+
+- **User isolation:** `get_queryset` sirf logged-in user ke endpoints deta hai. List, edit aur delete sab isi se guzarte hain, isliye ek jagah filter lagana kaafi hai.
+- **`404` kyun, `403` kyun nahi:** `403` se pata chal jaata ki wo endpoint maujood hai. `404` ye bhi nahi batata.
+- **Owner token se:** Request body mein koi doosri user id bheje to bhi endpoint token wale user ka hi banta hai.
+- **Encryption aur hashing:** Password hash hota hai, kyunki use wapas padhna nahi padta. Headers encrypt hote hain, kyunki API call karte waqt asli value chahiye.
+- **Encryption key:** Key kho jaaye ya badal jaaye to purane headers padhe nahi ja sakte.

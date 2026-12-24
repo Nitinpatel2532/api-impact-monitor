@@ -93,6 +93,9 @@ CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]
 
 REDIS_URL = os.environ["REDIS_URL"]
 
+# Encrypts saved request headers. Changing it makes old headers unreadable.
+FIELD_ENCRYPTION_KEY = os.environ["FIELD_ENCRYPTION_KEY"]
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
