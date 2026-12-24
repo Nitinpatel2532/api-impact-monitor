@@ -294,3 +294,110 @@ TiDB Cloud ka account, uska SSL connection, aur cloud par migrations. Ye Week 6 
 - **MySQL-compatible:** TiDB MySQL ki tarah hi baat karta hai, isliye Django ka MySQL backend bina code badle chal gaya. Sirf host, port aur user badle.
 - **Collation ka fark:** Local MySQL `Dev@Example.com` aur `dev@example.com` ko same maanta hai, TiDB default mein alag maanta hai. Email ko lowercase karne ki wajah se login dono par sahi chalta hai.
 - **Environment variables ka fayda:** Database ki details code mein nahi hain, isliye bina code badle doosre database par test ho gaya.
+
+---
+
+## Week 1 Recap
+
+### Kya-kya bana
+
+| Kaam | Kahan hai |
+|---|---|
+| Docker setup: MySQL, Redis, Django | `docker-compose.yml`, `backend/Dockerfile` |
+| Health check | `backend/config/urls.py` |
+| Email se login wala custom `User` model | `backend/accounts/models.py` |
+| Register, login aur refresh API | `backend/accounts/` |
+| `Endpoint` model aur CRUD API | `backend/endpoints/` |
+| Headers ka encryption | `backend/endpoints/fields.py` |
+| 35 automatic tests | `backend/tests/` |
+| MySQL aur TiDB dono par check | Step 5 |
+
+### Request ka safar
+
+1. User login karta hai aur access token paata hai.
+2. Har request ke header mein token bhejta hai: `Authorization: Bearer <token>`.
+3. `JWTAuthentication` token check karke user pehchaanta hai.
+4. `IsAuthenticated` bina login wali request ko `401` deta hai.
+5. `get_queryset` sirf us user ke endpoints nikaalta hai.
+6. Serializer data check karta hai aur JSON response banata hai.
+
+### Week 1 ka check
+
+| Check | Result |
+|---|---|
+| Register, login aur endpoint add hota hai | Pass |
+| User A aur User B ek doosre ke endpoints nahi dekh sakte | Pass |
+| Migrations aur tests TiDB par chalte hain | Pass (local TiDB) |
+| TiDB Cloud par migrations | Baaki, Week 6 se pehle |
+
+---
+
+## Week 1 Interview Questions
+
+### Project aur Docker
+
+**1. Ye project kya karta hai?**
+
+Ye APIs ko automatic monitor karega. API down ho ya uska JSON structure badle, to batayega ki change breaking hai ya safe, aur app ka kaunsa module toot sakta hai. Week 1 mein iska base bana: login aur endpoints ka CRUD.
+
+**2. Docker Compose kyun use kiya?**
+
+Project ko MySQL, Redis aur Django teeno chahiye. Compose se ek command mein teeno sahi version ke saath chal jaate hain, aur har computer par setup same rehta hai.
+
+**3. Backend MySQL ke ready hone ka wait kaise karta hai?**
+
+MySQL container par `healthcheck` laga hai, aur backend mein `depends_on` ke saath `condition: service_healthy` hai. Sirf container start hona kaafi nahi, kyunki MySQL ko andar se ready hone mein time lagta hai.
+
+**4. `.env` file GitHub par kyun nahi daali?**
+
+Usmein passwords aur secret keys hain. Git history mein ek baar chali jaaye to file delete karne par bhi purane commits mein rehti hai. Isliye GitHub par sirf `.env.example` hai, jisme sample values hain.
+
+### Login aur security
+
+**5. JWT kya hai aur kaise kaam karta hai?**
+
+JWT ek signed token hai jisme user id aur expiry hoti hai. Server login par ise banata hai, aur har request mein signature check karta hai. Token koi badle to signature match nahi hoga. JWT signed hota hai, encrypted nahi, isliye usmein password jaisi cheez nahi rakhte.
+
+**6. Access aur refresh token alag kyun hain?**
+
+Access token har request mein jaata hai, isliye sirf 30 minute chalta hai. Chori ho to nuksaan kam hota hai. Refresh token 7 din chalta hai aur sirf naya access token lene ke kaam aata hai.
+
+**7. Custom `User` model kyun banaya, aur shuru mein hi kyun?**
+
+Login username ki jagah email se chahiye tha. Django mein baad mein User model badalna mushkil hai, kyunki doosri tables ki foreign keys usse judi hoti hain.
+
+**8. Password database mein kaise save hota hai?**
+
+`create_user` andar `set_password` chalata hai, jo password ko salt ke saath hash karta hai. Login par diye gaye password ka hash banakar match karte hain. Asli password kahin save nahi hota.
+
+**9. Hashing aur encryption mein kya fark hai? Dono kahan use kiye?**
+
+Hash se asli value wapas nahi milti, encryption mein key se mil jaati hai. Password sirf match karna hota hai, isliye hash kiya. Headers ki asli value API call mein bhejni hoti hai, isliye Fernet se encrypt kiya.
+
+**10. Koi register request mein `is_superuser: true` bheje to kya hoga?**
+
+Kuch nahi, normal user hi banega. Serializer sirf `email` aur `password` leta hai, baaki fields ignore ho jaate hain. Iska test bhi likha hai.
+
+### Endpoint API
+
+**11. User A ko User B ka data dikhne se kaise roka?**
+
+`get_queryset` mein `filter(user=self.request.user)` lagaya. List, detail, edit aur delete sab isi se guzarte hain, isliye filter ek hi jagah lagana pada. Naya endpoint banate waqt owner token se aata hai, request body se nahi.
+
+**12. Doosre user ka endpoint kholne par `403` ki jagah `404` kyun?**
+
+`403` se pata chal jaata ki us id ka endpoint maujood hai. `404` se kuch pata nahi chalta. `401` alag hai, wo tab aata hai jab login hi nahi hai.
+
+**13. Serializer aur ViewSet ka kya kaam hai?**
+
+Serializer JSON aur model ke beech ka kaam karta hai: data check karna, save karna aur response banana. ViewSet list, create, update aur delete ka logic ek class mein deta hai. Router us class se URLs bana deta hai.
+
+### Database aur testing
+
+**14. Migration kya hoti hai?**
+
+Migration model ke changes ko database tables tak pahunchati hai. `makemigrations` change ki file banata hai aur `migrate` use database par lagata hai. Files Git mein rehti hain, isliye har jagah tables same banti hain.
+
+**15. Local par MySQL aur live par TiDB hai, to kaise pata ki code dono par chalega?**
+
+Migrations aur saare tests dono par chalaye. Ek fark ye hai ki hamara local MySQL email mein chhote-bade letters ko same maanta hai, TiDB default mein nahi. Isliye email hamesha lowercase karke save aur compare karte hain.
