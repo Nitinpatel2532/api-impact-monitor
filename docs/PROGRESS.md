@@ -12,6 +12,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 2 | Git repo banana aur GitHub par push | Week 1 se pehle | 24 Dec 2026 | Done |
 | 3 | Register, login aur refresh API | Week 1 | 24 Dec 2026 | Done |
 | 4 | Endpoint model aur CRUD API | Week 1 | 24 Dec 2026 | Done |
+| 5 | TiDB par migrations aur tests check karna | Week 1 | 24 Dec 2026 | Done (local TiDB par, cloud baaki) |
 
 ---
 
@@ -241,3 +242,55 @@ Project mein koi error nahi aaya.
 - **Owner token se:** Request body mein koi doosri user id bheje to bhi endpoint token wale user ka hi banta hai.
 - **Encryption aur hashing:** Password hash hota hai, kyunki use wapas padhna nahi padta. Headers encrypt hote hain, kyunki API call karte waqt asli value chahiye.
 - **Encryption key:** Key kho jaaye ya badal jaaye to purane headers padhe nahi ja sakte.
+
+---
+
+## Step 5: TiDB par migrations aur tests
+
+**Date:** 24 December 2026
+
+### Kya kiya
+
+1. TiDB v8.5.0 ko Docker mein ek temporary container mein chalaya.
+2. Saari migrations aur saare tests uspar chalaye.
+3. Check ke baad container hata diya. `docker-compose.yml` nahi badla.
+4. `.gitignore` mein `.env.*` joda, taaki TiDB ki details wali `.env.tidb` file Git mein na jaaye.
+
+### Kyun kiya
+
+Computer par MySQL hai, lekin live site par TiDB hoga. Dono 100% same nahi hain, isliye deploy se pehle pata hona chahiye ki code dono par chalta hai.
+
+### Commands
+
+```bash
+docker run -d --name tidb-temp-check --network api-impact-monitor_default --memory 2g pingcap/tidb:v8.5.0
+
+# Pehle TiDB mein api_monitor naam ka khaali database banaya, phir:
+docker compose exec -e MYSQL_HOST=tidb-temp-check -e MYSQL_PORT=4000 -e MYSQL_USER=root -e MYSQL_PASSWORD= backend python manage.py migrate
+docker compose exec -e MYSQL_HOST=tidb-temp-check -e MYSQL_PORT=4000 -e MYSQL_USER=root -e MYSQL_PASSWORD= backend pytest
+
+docker rm -f -v tidb-temp-check
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Migrations | Saari 20 lag gayi |
+| Pytest | 35 tests, sab pass |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| TiDB Cloud par naya account nahi bana. GitHub aur Google se `signup_disabled`, email se `500` error aaya | Dikkat TiDB ke server ki taraf thi. Isliye TiDB ko local Docker mein chalakar check kiya |
+
+### Abhi baaki hai
+
+TiDB Cloud ka account, uska SSL connection, aur cloud par migrations. Ye Week 6 ke deployment se pehle karna hai.
+
+### Kya seekha
+
+- **MySQL-compatible:** TiDB MySQL ki tarah hi baat karta hai, isliye Django ka MySQL backend bina code badle chal gaya. Sirf host, port aur user badle.
+- **Collation ka fark:** Local MySQL `Dev@Example.com` aur `dev@example.com` ko same maanta hai, TiDB default mein alag maanta hai. Email ko lowercase karne ki wajah se login dono par sahi chalta hai.
+- **Environment variables ka fayda:** Database ki details code mein nahi hain, isliye bina code badle doosre database par test ho gaya.
