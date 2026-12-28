@@ -6,6 +6,7 @@ from django.conf import settings
 from django.core.mail import send_mail
 from django.db.models import F
 from django.utils import timezone
+from django.utils.html import linebreaks
 
 from schemas.impact import find_affected_modules
 
@@ -109,7 +110,12 @@ def send_alert(alert_id):
 
     try:
         send_mail(
-            alert.subject, alert.message, settings.DEFAULT_FROM_EMAIL, [alert.user.email]
+            alert.subject,
+            alert.message,
+            settings.DEFAULT_FROM_EMAIL,
+            [alert.user.email],
+            # Same text as HTML. autoescape: the API name and URL come from the user.
+            html_message=linebreaks(alert.message, autoescape=True),
         )
     except Exception:  # SMTP and Brevo raise different errors. Any of them means retry.
         logger.exception("Could not send alert %s", alert.id)

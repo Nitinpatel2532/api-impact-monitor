@@ -26,6 +26,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 16 | Dashboard, summary API aur charts | Week 5 | 28 Dec 2026 | Done |
 | 17 | Changes aur Incidents ki screens | Week 5 | 28 Dec 2026 | Done |
 | 18 | Free limits check aur production settings | Week 6 | 28 Dec 2026 | Done |
+| 19 | Render, TiDB Cloud aur Brevo par live deploy | Week 6 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1709,3 +1710,41 @@ Ye test local container par hua hai. Asli Render aur TiDB Cloud par test Step 19
 - **Same image, alag settings:** Computer aur live site par code same hai. Fark sirf environment variables ka hai.
 - **CORS list:** Live site par sirf hamara frontend API ka response padh sakta hai.
 - **Rate limit kyun:** Koi script hazaaron passwords try na kar sake. Ginti server ki memory mein hai, isliye restart par zero ho jaati hai, aur header badalkar isse bacha ja sakta hai. Ye pehli deewar hai, poori suraksha nahi.
+
+---
+
+## Step 19: Live deploy
+
+**Date:** 28 December 2026
+
+**Live site:** https://api-impact-monitor.onrender.com
+
+### Kya kiya
+
+1. `render.yaml` blueprint se backend, Redis aur React site Render par banayi.
+2. Database TiDB Cloud par aur emails Brevo par jode.
+3. Live site par poora flow browser mein check kiya.
+4. Alert email mein text ke saath HTML version joda.
+
+### Result
+
+| Check | Result |
+|---|---|
+| Register, login aur endpoint jodna | Pass |
+| Private URL | Block hua |
+| Automatic check | Worker ne 60 second ke andar kiya |
+| Breaking change | `title` hatne par "Todo page" ke saath dikha |
+| Brevo se asli email | Pehle 2 baar bounce hua, baad mein Gmail par pahuncha |
+| Pytest | 196 tests, sab pass (1 naya) |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Live API `400` de rahi thi | Django ab live hostname Render ke `RENDER_EXTERNAL_HOSTNAME` se leta hai |
+| Gmail ne email lautaya: `550-5.7.26`, DMARC | Baad mein wahi email pahunch gaya. Pakki wajah pata nahi chali, Brevo ki temporary dikkat ho sakti hai |
+
+### Kya seekha
+
+- **DMARC:** Gmail check karta hai ki email sach mein usi domain se aaya hai. Hamara sender Gmail address hai, isliye Brevo apna `brevosend.com` address lagata hai. Apna domain verify karna zyada bharosemand hai.
+- **`sent` ka matlab `delivered` nahi:** `AlertLog` mein `sent` ka matlab hai ki Brevo ne email le liya. Baad mein bounce ho to app ko pata nahi chalta. Iske liye Brevo ka webhook chahiye, jo abhi nahi bana hai.

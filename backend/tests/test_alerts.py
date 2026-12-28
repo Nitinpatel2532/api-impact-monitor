@@ -96,7 +96,7 @@ def test_warning_and_safe_changes_send_no_email(check):
 
 
 def test_failed_email_is_tried_again_and_then_given_up(check, monkeypatch):
-    def broken_send_mail(*args):
+    def broken_send_mail(*args, **kwargs):
         raise OSError("Mail server is down")
 
     check(500, 500)
@@ -135,6 +135,17 @@ def test_line_break_in_the_name_does_not_break_the_email(check, endpoint):
 
     assert mail.outbox[0].subject.endswith("Products Bcc: other@example.com")
     assert mail.outbox[0].recipients() == [endpoint.user.email]
+
+
+def test_email_has_a_safe_html_version(check, endpoint):
+    endpoint.name = "<b>Products</b>"
+    check(500, 500)
+    send_all()
+
+    html, mime_type = mail.outbox[0].alternatives[0]
+    assert mime_type == "text/html"
+    assert "API is down: &lt;b&gt;Products&lt;/b&gt;<br>" in html
+    assert "<b>" not in html
 
 
 def test_command_sends_alerts_without_celery(check, endpoint, fake_send):
