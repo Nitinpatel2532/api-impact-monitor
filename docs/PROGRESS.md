@@ -17,6 +17,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 7 | Incident, run_due_checks command aur history APIs | Week 2 | 28 Dec 2026 | Done |
 | 8 | Celery worker aur Beat se automatic checks | Week 2 | 28 Dec 2026 | Done |
 | 9 | Dummy API, jiska response badal sakte hain | Week 3 | 28 Dec 2026 | Done |
+| 10 | Schema extractor aur comparator | Week 3 | 28 Dec 2026 | Done |
 
 ---
 
@@ -759,3 +760,62 @@ Koi error nahi aaya.
 - **`localhost` container ke andar:** Worker ke liye `localhost` uska apna container hai. Doosre container ko Docker network ke naam se bulate hain.
 - **`.test` naam kyun:** Django ka URL field bina dot wala naam nahi leta. `.test` testing ke liye reserved hai, isliye koi asli website is naam ki nahi ho sakti.
 - **Chhoti chhoot:** Poora private network nahi khola, sirf ek host. `DEBUG=False` hote hi wo bhi band.
+
+---
+
+## Step 10: Schema extractor aur comparator
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+1. Extractor banaya, jo JSON ko field paths aur types mein badalta hai. Values save nahi hoti.
+2. Comparator banaya, jo do schemas ka fark nikaal kar har change ko breaking, warning ya safe batata hai.
+3. `hash_schema` banaya. Same structure ka hash hamesha same aata hai.
+
+Example: `{"data": {"items": [{"price": 10}]}}` se `data.items[].price` ka type `integer` milta hai.
+
+### Kyun kiya
+
+Ye project ka main part hai. API `200` deti rahe tab bhi ek field hatne se app toot sakti hai, aur sirf status code dekhkar ye pata nahi chalta.
+
+### Commands
+
+```bash
+docker compose exec backend pytest -v tests/test_schemas.py
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 124 tests, sab pass (39 naye) |
+| Saare 6 rules | Upar ke level par aur list ke andar, dono jagah sahi |
+| Dummy API se `price` hataya | `data.price`, removed, breaking |
+| Dummy API reset ki | Koi change nahi, hash bhi same |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| 3 tests fail hue. Object list ban jaaye to `field` ke saath `field[]` bhi alag change ban raha tha | List ke items ko alag field ki tarah removed ya added report karna band kiya |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/schemas/extractor.py` | JSON se schema aur hash |
+| `backend/schemas/comparator.py` | Do schemas ka fark aur severity |
+| `backend/tests/test_schemas.py` | Har rule aur khaas cases ke tests |
+
+### Kya seekha
+
+- **Khaali list ka matlab field hatna nahi:** `items: []` mein `price` dikhta nahi, lekin hata bhi nahi hai. Isliye field ko tabhi removed maante hain jab uska parent abhi bhi object ho.
+- **Ek path ke kai types:** List ke ek item mein `qty` 5 aur doosre mein `null` ho sakta hai. Isliye har path ke saath types ki list rakhi hai.
+- **Sirf upar wala field:** Poora `seller` object hate to ek hi change banta hai, uske har field ka alag nahi.
+- **`bool` pehle check:** Python mein `True` ek `int` bhi hai. `bool` baad mein check karte to `true` ka type integer aata.
+- **Pure functions:** Dono files database aur network use nahi karti, isliye 39 tests 1 second se kam mein chalte hain.
+
+### Limit
+
+List ke sirf kuch items mein koi field ho aur wo items agle response mein na hon, to field removed dikhega. Ulta, field sirf kuch items se hate to pata nahi chalega.
