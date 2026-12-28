@@ -13,6 +13,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 3 | Register, login aur refresh API | Week 1 | 24 Dec 2026 | Done |
 | 4 | Endpoint model aur CRUD API | Week 1 | 24 Dec 2026 | Done |
 | 5 | TiDB par migrations aur tests check karna | Week 1 | 24 Dec 2026 | Done (local TiDB par, cloud baaki) |
+| 6 | URL safety, CheckResult aur check-now API | Week 2 | 28 Dec 2026 | Done |
 
 ---
 
@@ -401,3 +402,68 @@ Migration model ke changes ko database tables tak pahunchati hai. `makemigration
 **15. Local par MySQL aur live par TiDB hai, to kaise pata ki code dono par chalega?**
 
 Migrations aur saare tests dono par chalaye. Ek fark ye hai ki hamara local MySQL email mein chhote-bade letters ko same maanta hai, TiDB default mein nahi. Isliye email hamesha lowercase karke save aur compare karte hain.
+
+---
+
+## Step 6: URL safety, CheckResult aur check-now API
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| POST | `/api/endpoints/{id}/check-now/` | Endpoint ko turant check karta hai aur result deta hai |
+
+1. URL validator banaya, jo localhost, private aur internal IP block karta hai.
+2. `CheckResult` model aur uski migration banayi.
+3. Service banayi jo API call karke status, response time aur error save karti hai.
+
+### Kyun kiya
+
+Server user ke diye URL par call karta hai. Bina check ke koi internal URL dekar hamare server se andar ka network khulwa sakta tha. Is attack ko SSRF kehte hain.
+
+### Commands
+
+```bash
+docker compose exec backend python manage.py makemigrations monitoring
+docker compose exec backend python manage.py migrate
+docker compose exec backend pytest -v
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 65 tests, sab pass (30 naye) |
+| Asli public API ka check | `200`, response time save hua |
+| Jo page nahi hai | `404`, failure save hua |
+| `169.254.169.254` wala URL save karna | `400` |
+| Redirect wali site | `301` mila, follow nahi hua |
+| Galat SSL certificate | Block hua |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| 4 tests fail hue: `'NoneType' object has no attribute 'close'` | Galti test ke fake response mein thi, service mein nahi. Usmein khaali body (`BytesIO`) di |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/endpoints/validators.py` | URL ka IP nikaalkar check karta hai |
+| `backend/monitoring/services.py` | API call karta hai aur result save karta hai |
+| `backend/monitoring/models.py` | `CheckResult` model |
+| `backend/endpoints/views.py` | `check-now` API |
+| `backend/tests/conftest.py` | Tests ke liye nakli DNS |
+| `backend/tests/test_monitoring.py` | Is step ke tests |
+
+### Kya seekha
+
+- **IP check, naam nahi:** `internal.example.com` jaisa naam bhi private IP par ja sakta hai. Isliye pehle DNS se IP nikaalte hain, phir IP check karte hain.
+- **Do baar check:** URL save hone ke baad uska DNS badal sakta hai. Isliye har call se pehle dobara check hota hai.
+- **DNS rebinding:** Check ke baad `requests` DNS dobara poochta, to doosri baar private IP aa sakta tha. Isliye usi IP se connect karte hain jo check hua, aur asli hostname `Host` header aur SSL check mein dete hain.
+- **Redirect band kyun:** Public site redirect karke internal URL par bhej sakti hai.
+- **Failure bhi ek result hai:** Timeout ya connection error par program rukta nahi, `is_success=False` ke saath result save hota hai.
+- **Index:** `(endpoint, checked_at)` par index hai, kyunki history hamesha ek endpoint ki, time ke order mein padhi jaayegi.

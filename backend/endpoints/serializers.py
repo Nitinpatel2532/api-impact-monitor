@@ -3,6 +3,7 @@ import re
 from rest_framework import serializers
 
 from .models import Endpoint
+from .validators import UnsafeURLError, get_safe_ip
 
 HEADER_NAME = re.compile(r"[A-Za-z0-9-_]+")
 
@@ -35,9 +36,10 @@ class EndpointSerializer(serializers.ModelSerializer):
         return list(endpoint.headers)
 
     def validate_url(self, value):
-        # URLField also accepts ftp://, but we only monitor HTTP APIs.
-        if not value.lower().startswith(("http://", "https://")):
-            raise serializers.ValidationError("URL must start with http:// or https://.")
+        try:
+            get_safe_ip(value)
+        except UnsafeURLError as error:
+            raise serializers.ValidationError(str(error))
         return value
 
     def validate_headers(self, value):

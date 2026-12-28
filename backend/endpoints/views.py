@@ -1,4 +1,9 @@
 from rest_framework import parsers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from monitoring.serializers import CheckResultSerializer
+from monitoring.services import check_endpoint
 
 from .models import Endpoint
 from .serializers import EndpointSerializer
@@ -17,3 +22,9 @@ class EndpointViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         # The owner comes from the token, never from the request body.
         serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=["post"], url_path="check-now")
+    def check_now(self, request, pk=None):
+        # get_object uses get_queryset, so only the owner can start a check.
+        result = check_endpoint(self.get_object())
+        return Response(CheckResultSerializer(result).data)
