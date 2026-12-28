@@ -20,6 +20,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 10 | Schema extractor aur comparator | Week 3 | 28 Dec 2026 | Done |
 | 11 | SchemaVersion, SchemaChange aur changes API | Week 3 | 28 Dec 2026 | Done |
 | 12 | ImpactMapping API aur affected modules | Week 4 | 28 Dec 2026 | Done |
+| 13 | Email alerts: down, wapas up aur breaking change | Week 4 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1050,3 +1051,180 @@ Koi error nahi aaya.
 - **Sirf `startswith` kaafi nahi:** `data.price_old` bhi `data.price` se shuru hota hai. Isliye uske baad `.` ya `[]` hona zaroori hai.
 - **Galat path par turant error:** Galat path kabhi match nahi hota, aur user ko lagta ki sab theek hai. Isliye path ko ab tak dikhe schemas mein dhoondhte hain.
 - **Affected modules save nahi hote:** Ye har baar mapping se nikaalte hain. Isliye baad mein jodi gayi mapping purane changes par bhi lagti hai.
+
+---
+
+## Step 13: Email alerts
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Kab | Email |
+|---|---|
+| Incident khula | API is down, reason ke saath |
+| Incident band hua | API is up again, kab se kab tak down thi |
+| Breaking change mila | Har badla hua field aur uske affected modules |
+
+1. `AlertLog` model banaya. Har email pehle yahan `pending` save hota hai.
+2. Alag Celery task email bhejta hai. Fail ho to kul 5 baar tak try hota hai.
+3. Mailpit joda, jo saare local emails pakad leta hai.
+4. `django-anymail` joda. `BREVO_API_KEY` dete hi emails Brevo se jaayenge, code nahi badlega.
+5. `run_due_checks` command bhi ab alerts bhejti hai.
+
+`AlertLog` mein plan se zyada fields hain: `event_key`, `subject`, `message`, `attempts` aur `created_at`. Inse duplicate rukta hai aur dobara bhejna ho paata hai.
+
+### Kyun kiya
+
+User dashboard khola na ho tab bhi use turant pata chalna chahiye ki kya toota.
+
+### Commands
+
+```bash
+docker compose up -d --build
+docker compose exec backend python manage.py makemigrations alerts
+docker compose exec backend python manage.py migrate
+docker compose restart worker beat
+docker compose exec backend pytest -v
+```
+
+Emails yahan dikhte hain: http://localhost:8025
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 180 tests, sab pass (11 naye) |
+| Dummy API mein `price` ka type badla | Ek hi email aaya, Checkout page ke naam ke saath |
+| API 2 baar fail, phir theek | Ek down aur ek up again ka email |
+| TiDB (temporary Docker container) | Saari 25 migrations aur 180 tests pass |
+| Brevo se asli email | Test nahi hua, account Week 6 mein banega |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/alerts/models.py` | `AlertLog` model |
+| `backend/alerts/services.py` | Alert save karna, email likhna aur bhejna |
+| `backend/alerts/tasks.py` | Celery tasks |
+| `backend/monitoring/services.py` | Incident aur breaking change par alert banata hai |
+| `backend/config/settings.py` | Mailpit ya Brevo chunna |
+| `docker-compose.yml` | `mailpit` service |
+| `backend/tests/test_alerts.py` | Is step ke tests |
+
+### Kya seekha
+
+- **Pehle save, phir send:** Alert usi transaction mein save hota hai jisme incident. Email service band ho to bhi alert database mein rehta hai aur agle minute dobara try hota hai. Is tareeke ko outbox pattern kehte hain.
+- **Duplicate kaise ruka:** `event_key` unique hai, jaise `down:5`. Ek incident ka down alert do baar ban hi nahi sakta.
+- **Do workers ek hi email uthayein to:** `pending` se `sending` sirf ek hi kar paata hai, doosra ruk jaata hai.
+- **Ek version, ek email:** 5 fields ek saath badlein to 5 emails nahi, ek email mein 5 lines aati hain.
+
+### Limits
+
+- Email bhejte hue worker band ho jaaye to wo alert `sending` par atka rehta hai aur dobara nahi jaata. Duplicate email se bachne ke liye ye chuna hai.
+- Register karte waqt email verify nahi hota. Koi doosre ka email daal kar account bana sakta hai, aur alerts use jaayenge.
+
+---
+
+## Week 4 Recap
+
+### Kya-kya bana
+
+| Kaam | Kahan hai |
+|---|---|
+| Module aur field ki mapping | `backend/endpoints/models.py`, `backend/endpoints/views.py` |
+| Affected modules nikaalna | `backend/schemas/impact.py` |
+| Alerts save karna aur bhejna | `backend/alerts/` |
+| Local email inbox | Mailpit, `docker-compose.yml` |
+| 180 automatic tests | `backend/tests/` |
+
+### Ek alert ka safar
+
+1. Check mein breaking change mila.
+2. Comparator ke changes se affected modules nikaale jaate hain.
+3. `AlertLog` mein `pending` alert save hota hai, usi transaction mein jisme schema change.
+4. Celery task alert ko `sending` karke email bhejta hai.
+5. Email chala jaaye to `sent`, fail ho to wapas `pending`. 5 baar fail ho to `failed`.
+
+### Week 4 ka check
+
+| Check | Result |
+|---|---|
+| `price` ka type badalne par ek hi email, Checkout page ke naam ke saath | Pass |
+| Down aur recovered ke emails | Pass |
+| Same incident ka email dobara nahi jaata | Pass |
+| Migrations aur tests TiDB par | Pass (local TiDB) |
+
+---
+
+## Week 4 Interview Questions
+
+### Impact mapping
+
+**1. Impact mapping kya hai?**
+
+User batata hai ki uski app ka kaunsa module API ka kaunsa field use karta hai. Jaise Checkout page `data.price` use karta hai. Field badalne par system us module ka naam deta hai.
+
+**2. Mapping apne aap kyun nahi banti?**
+
+Uske liye user ka code padhna padta. Ye system sirf API ka response dekhta hai, isliye mapping user deta hai.
+
+**3. Poora `data` object hat jaaye to `data.price` wale module ka kya hoga?**
+
+Wo bhi affected dikhega. Match dono taraf hota hai: badla hua field mapping ka parent ho ya child, dono mein module affected hai.
+
+**4. Sirf `startswith` se match kyun nahi kiya?**
+
+`data.price_old` bhi `data.price` se shuru hota hai, lekin alag field hai. Isliye uske baad `.` ya `[]` hona zaroori hai.
+
+**5. Safe change par affected module kyun nahi dikhta?**
+
+Naya field purana code padhta hi nahi, isliye kuch toot nahi sakta.
+
+### Alerts
+
+**6. Email kab-kab jaata hai?**
+
+API down hone par, wapas up hone par, aur breaking change par. Warning aur safe changes sirf changes API mein dikhte hain, warna bahut zyada emails aate.
+
+**7. Email check ke andar hi kyun nahi bhejte?**
+
+Email service slow ya band ho sakti hai. Tab check bhi atak jaata. Isliye check sirf alert save karta hai aur alag task bhejta hai.
+
+**8. Outbox pattern kya hai?**
+
+Message ko pehle usi database transaction mein save karte hain jisme asli data hai, aur baad mein bhejte hain. Isse aisa nahi hota ki incident save ho gaya par alert kho gaya.
+
+**9. Ek hi alert do baar kaise nahi jaata?**
+
+Do jagah roka hai. `event_key` unique hai, isliye ek event ka ek hi row banta hai. Bhejte waqt `pending` se `sending` ek hi task kar paata hai.
+
+**10. Email bhejna fail ho to kya hota hai?**
+
+Alert wapas `pending` hota hai aur Beat agle minute dobara try karata hai. 5 baar fail hone par status `failed` ho jaata hai aur error log mein rehta hai.
+
+**11. Ek response mein 5 fields badlein to kitne emails jaate hain?**
+
+Ek. Ek schema version ke saare breaking changes ek hi email mein aate hain, har field ke saath uske modules.
+
+### Email setup
+
+**12. Mailpit kya hai?**
+
+Ek nakli mail server aur inbox, sirf development ke liye. Emails wahin ruk jaate hain, isliye galti se kisi asli insaan ko test email nahi jaata.
+
+**13. `django-anymail` kyun use kiya?**
+
+Render ke free plan par SMTP ports band hain, isliye Brevo ki HTTP API chahiye. Anymail se Django ka `send_mail` same rehta hai, sirf settings badalti hain.
+
+**14. Tests asli email kyun nahi bhejte?**
+
+Test ke dauraan emails server par nahi jaate, `mail.outbox` naam ki list mein jama hote hain. Test usi list se subject, body aur receiver check karta hai.
+
+**15. Alerts mein aage kya sudhaaroge?**
+
+Email verification, user ki pasand ke alert types, Slack jaise doosre channels, aur `sending` par atke alerts ko dobara uthana.

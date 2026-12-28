@@ -11,3 +11,4 @@ Monitors APIs, detects failures and breaking schema changes, and shows which app
 5. Open http://localhost:8000/api/health/
 
 Checks run on their own every minute. Watch them with `docker compose logs -f worker beat`.
+Alert emails arrive in Mailpit at http://localhost:8025, not in a real inbox.

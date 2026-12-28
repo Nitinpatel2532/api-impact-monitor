@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "corsheaders",
+    "anymail",
     "accounts",
     "endpoints",
     "monitoring",
@@ -101,6 +102,18 @@ DUMMY_API_HOST = "dummy-api.test"
 # Encrypts saved request headers. Changing it makes old headers unreadable.
 FIELD_ENCRYPTION_KEY = os.environ["FIELD_ENCRYPTION_KEY"]
 
+# With a Brevo key emails are real. Without it they go to Mailpit, a local test inbox.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+if BREVO_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+    ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY, "REQUESTS_TIMEOUT": 10}
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = "mailpit"
+    EMAIL_PORT = 1025
+    EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "API Monitor <alerts@example.com>")
+
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
@@ -116,6 +129,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "monitoring.tasks.dispatch_due_checks",
         "schedule": crontab(),  # At the start of every minute
         # If the worker is off, old dispatch tasks do not pile up in Redis.
+        "options": {"expires": 60},
+    },
+    "dispatch-alerts": {
+        "task": "alerts.tasks.dispatch_alerts",
+        "schedule": crontab(),
         "options": {"expires": 60},
     },
 }

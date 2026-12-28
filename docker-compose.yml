@@ -66,5 +66,11 @@ services:
         # Containers call it by this name. A saved URL needs a dot in the host.
         aliases: ["dummy-api.test"]
 
+  # Development only. Catches every email, open it at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:8025:8025"
+
 volumes:
   mysql_data:

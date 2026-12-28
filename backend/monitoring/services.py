@@ -11,6 +11,7 @@ from django.db import DatabaseError, transaction
 from django.utils import timezone
 from requests.adapters import HTTPAdapter
 
+from alerts.services import alert_breaking_changes, alert_down, alert_recovered
 from endpoints.models import Endpoint
 from endpoints.validators import UnsafeURLError, get_safe_ip
 from schemas.services import save_schema
@@ -124,7 +125,8 @@ def save_schema_safely(endpoint, data):
     """A response we cannot save must not stop the up/down monitoring."""
     try:
         with transaction.atomic():  # On an error, only the schema is rolled back.
-            save_schema(endpoint, data)
+            changes = save_schema(endpoint, data)
+            alert_breaking_changes(endpoint, changes)
     except (DatabaseError, UnicodeError):
         logger.exception("Could not save the schema of endpoint %s", endpoint.id)
 
@@ -135,7 +137,10 @@ def update_incident(result):
     open_incidents = endpoint.incidents.filter(resolved_at=None)
 
     if result.is_success:
-        open_incidents.update(resolved_at=result.checked_at)
+        for incident in open_incidents:
+            incident.resolved_at = result.checked_at
+            incident.save(update_fields=["resolved_at"])
+            alert_recovered(incident)
         return
 
     latest = list(
@@ -145,11 +150,12 @@ def update_incident(result):
         check.is_success for check in latest
     )
     if is_down and not open_incidents.exists():
-        Incident.objects.create(
+        incident = Incident.objects.create(
             endpoint=endpoint,
             started_at=latest[-1].checked_at,  # The first failure, not the latest.
             reason=result.error,
         )
+        alert_down(incident)
 
 
 def claim_due_endpoints():

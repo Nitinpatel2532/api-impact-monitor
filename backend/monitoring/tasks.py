@@ -1,5 +1,6 @@
 from celery import shared_task
 
+from alerts.tasks import dispatch_alerts
 from endpoints.models import Endpoint
 
 from . import services
@@ -19,3 +20,4 @@ def check_endpoint(endpoint_id):
     endpoint = Endpoint.objects.filter(id=endpoint_id, is_active=True).first()
     if endpoint:
         services.check_endpoint(endpoint)
+        dispatch_alerts()  # Send a new alert now, without waiting for Beat.
