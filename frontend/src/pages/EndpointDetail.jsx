@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { client } from '../api/client'
 import { readError } from '../api/errors'
 import CheckHistory from '../components/CheckHistory'
+import EndpointStats from '../components/EndpointStats'
 import ImpactMappings from '../components/ImpactMappings'
 import { ErrorAlert, Loading } from '../components/PageStates'
 import StatusBadge from '../components/StatusBadge'
@@ -65,9 +66,10 @@ export default function EndpointDetail() {
             </div>
           </div>
           <ErrorAlert message={checkError} />
+          {/* checkCount changes after "Check now", so the new check is visible at once. */}
+          <EndpointStats endpointId={id} refreshKey={checkCount} />
           <ImpactMappings endpointId={id} />
-          {/* A new key loads the history again, so the new check is visible at once. */}
-          <CheckHistory key={checkCount} endpointId={id} />
+          <CheckHistory endpointId={id} refreshKey={checkCount} />
         </>
       )}
     </>

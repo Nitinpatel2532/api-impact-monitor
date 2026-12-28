@@ -3,7 +3,8 @@ import { client } from '../api/client'
 import { readError } from '../api/errors'
 
 // Loads data for a page: const { data, error, isLoading, reload } = useApi('/endpoints/')
-export function useApi(url, { refreshSeconds } = {}) {
+// It loads again every refreshSeconds, and when the value of refreshKey changes.
+export function useApi(url, { refreshSeconds, refreshKey } = {}) {
   const [result, setResult] = useState({ url: null, data: null, error: '' })
   const [reloadCount, setReloadCount] = useState(0)
   const reload = useCallback(() => setReloadCount((count) => count + 1), [])
@@ -28,7 +29,7 @@ export function useApi(url, { refreshSeconds } = {}) {
     return () => {
       isCurrent = false
     }
-  }, [url, reloadCount])
+  }, [url, reloadCount, refreshKey])
 
   useEffect(() => {
     if (!refreshSeconds) return

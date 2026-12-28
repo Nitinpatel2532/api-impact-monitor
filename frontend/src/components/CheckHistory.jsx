@@ -4,11 +4,11 @@ import { useApi } from '../hooks/useApi'
 import { Empty, ErrorAlert, Loading } from './PageStates'
 import Pagination from './Pagination'
 
-export default function CheckHistory({ endpointId }) {
+export default function CheckHistory({ endpointId, refreshKey }) {
   const [page, setPage] = useState(1)
   const { data, error, isLoading, reload } = useApi(
     `/endpoints/${endpointId}/results/?page=${page}`,
-    { refreshSeconds: 30 },
+    { refreshSeconds: 30, refreshKey },
   )
 
   return (

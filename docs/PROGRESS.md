@@ -23,6 +23,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 13 | Email alerts: down, wapas up aur breaking change | Week 4 | 28 Dec 2026 | Done |
 | 14 | React: login, register aur token refresh | Week 5 | 28 Dec 2026 | Done |
 | 15 | React: endpoints ki list, form aur detail page | Week 5 | 28 Dec 2026 | Done |
+| 16 | Dashboard, summary API aur charts | Week 5 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1390,3 +1391,69 @@ npm run build
 - **Purana response ignore karna:** User jaldi se page 2 par jaaye aur page 1 ka response baad mein aaye, to use chhod dete hain. Warna galat data dikhta.
 - **Refresh fail hone par data na hatana:** Auto refresh fail ho to purana data dikhta rehta hai, upar error aata hai.
 - **Header ki value form mein nahi aati:** API sirf header ka naam deti hai. Isliye edit form mein ya to purane headers rakho, ya sab naye daalo.
+
+---
+
+## Step 16: Dashboard, summary API aur charts
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET | `/api/analytics/summary/` | Saare endpoints ke pichhle 24 ghante ke numbers |
+| GET | `/api/analytics/summary/?endpoint={id}` | Sirf ek endpoint ke numbers |
+
+1. Dashboard par 4 numbers: total endpoints, abhi kitne down, uptime, average response time.
+2. Do charts: har ghante ka average response time, aur har ghante ke passed aur failed checks.
+3. Aakhri 5 breaking changes, affected modules ke saath.
+4. Endpoint detail page par bhi wahi charts, sirf us endpoint ke.
+
+### Kyun kiya
+
+User ko ek nazar mein dikhna chahiye ki sab theek hai ya nahi, bina har endpoint khole.
+
+### Commands
+
+```bash
+docker compose exec backend pytest -v tests/test_analytics.py
+cd frontend
+npm run dev
+npm run lint
+npm run build
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 190 tests, sab pass (7 naye) |
+| Naye SQL ke tests TiDB par | Pass (local TiDB) |
+| Browser (Edge) mein dashboard, tooltip, table aur detail page | Pass |
+| 360px mobile width | Page sideways scroll nahi hota |
+| Lint aur production build | Pass |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Recharts ki wajah se JavaScript file 794 kB ki ho gayi | Charts ko lazy load kiya. Ab login page ko sirf 343 kB wali file chahiye |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/analytics/views.py` | Summary API |
+| `frontend/src/pages/Dashboard.jsx` | Dashboard |
+| `frontend/src/components/HourlyCharts.jsx` | Dono charts |
+| `frontend/src/components/EndpointStats.jsx` | Ek endpoint ke numbers aur charts |
+| `backend/tests/test_analytics.py` | Summary API ke tests |
+
+### Kya seekha
+
+- **Ginti database mein:** `Count`, `Avg` aur `TruncHour` se database hi hisaab karta hai. Hazaaron rows Python mein laane se ye bahut tez hai.
+- **Khaali ghante bhi bhejna:** Jis ghante mein check nahi hua, uske liye bhi ek item jaata hai. Warna chart us gap ko chhupa deta aur time galat dikhta.
+- **Uptime % ka chart kyun nahi:** 0% ka bar dikhta hi nahi, yaani poora outage khaali jagah jaisa lagta. Passed aur failed checks ke chart mein outage laal dikhta hai.
+- **Timeout average mein nahi:** Jis check mein response aaya hi nahi, uska response time khaali rehta hai aur average mein nahi ginta.
+- **Lazy loading:** Badi library tabhi download hoti hai jab chart wala page khulta hai.
