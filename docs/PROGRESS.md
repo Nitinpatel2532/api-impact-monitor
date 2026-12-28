@@ -14,6 +14,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 4 | Endpoint model aur CRUD API | Week 1 | 24 Dec 2026 | Done |
 | 5 | TiDB par migrations aur tests check karna | Week 1 | 24 Dec 2026 | Done (local TiDB par, cloud baaki) |
 | 6 | URL safety, CheckResult aur check-now API | Week 2 | 28 Dec 2026 | Done |
+| 7 | Incident, run_due_checks command aur history APIs | Week 2 | 28 Dec 2026 | Done |
 
 ---
 
@@ -467,3 +468,67 @@ docker compose exec backend pytest -v
 - **Redirect band kyun:** Public site redirect karke internal URL par bhej sakti hai.
 - **Failure bhi ek result hai:** Timeout ya connection error par program rukta nahi, `is_success=False` ke saath result save hota hai.
 - **Index:** `(endpoint, checked_at)` par index hai, kyunki history hamesha ek endpoint ki, time ke order mein padhi jaayegi.
+
+---
+
+## Step 7: Incident, run_due_checks command aur history APIs
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET | `/api/endpoints/{id}/results/` | Ek endpoint ki check history |
+| GET | `/api/incidents/` | Apne saare endpoints ke incidents |
+
+1. `Incident` model banaya. Lagataar 2 failures par khulta hai, pehle success par band hota hai.
+2. `run_due_checks` command banayi, jo sirf due aur active endpoints check karti hai.
+3. Dono history APIs mein ek page par 50 rows rakhi.
+4. Interval badalne par agla check turant due ho jaata hai.
+
+### Kyun kiya
+
+Ek chhoti network problem ko outage nahi maanna chahiye. Command isliye chahiye ki live site soyi ho to GitHub Actions bina Celery ke checks chala sake.
+
+### Commands
+
+```bash
+docker compose exec backend python manage.py makemigrations monitoring -n incident
+docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py run_due_checks
+docker compose exec backend pytest -v
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 79 tests, sab pass (14 naye) |
+| Do commands ek saath, 2 due endpoints | Har endpoint ek hi baar check hua |
+| 6 failing checks ek saath | Ek hi incident bana |
+| URL theek karke dobara check | Incident band hua |
+| User B, User A ke results ya incidents dekhe | `404` aur khaali list |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/monitoring/services.py` | Incident kholna aur band karna, due endpoints chunna |
+| `backend/monitoring/models.py` | `Incident` model |
+| `backend/monitoring/management/commands/run_due_checks.py` | Bina Celery ke checks |
+| `backend/monitoring/views.py` | Incidents ki API |
+| `backend/monitoring/pagination.py` | Ek page par 50 rows |
+| `backend/tests/test_incidents.py` | Is step ke tests |
+
+### Kya seekha
+
+- **2 failures kyun:** Ek failure network ki chhoti dikkat ho sakti hai. Badle mein outage ka pata ek check der se chalta hai. `started_at` phir bhi pehle failure ka time hota hai.
+- **Row lock:** `select_for_update` endpoint ki row lock karta hai. Do checks ek saath fail hon to doosra pehle ke khatam hone ka wait karta hai, isliye do incidents nahi bante.
+- **API call lock ke bahar:** Call 10 second se zyada le sakti hai. Itni der database lock rakhna galat hota, isliye lock sirf result save karte waqt lagta hai.
+- **Pehle claim, phir check:** Check se pehle hi `next_check_at` aage badh jaata hai. Do runs saath chalein to ek hi run us row ko update kar paata hai.
+- **Pagination:** Har minute check ho to ek din mein 1440 rows banti hain. Sab ek saath bhejna slow hota.

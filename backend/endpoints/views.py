@@ -1,7 +1,10 @@
+from django.utils import timezone
 from rest_framework import parsers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from monitoring.pagination import HistoryPagination
 from monitoring.serializers import CheckResultSerializer
 from monitoring.services import check_endpoint
 
@@ -23,8 +26,24 @@ class EndpointViewSet(viewsets.ModelViewSet):
         # The owner comes from the token, never from the request body.
         serializer.save(user=self.request.user)
 
+    def perform_update(self, serializer):
+        new_interval = serializer.validated_data.get("interval")
+        if new_interval and new_interval != serializer.instance.interval:
+            # Without this, the new interval would start only after the old one ends.
+            serializer.save(next_check_at=timezone.now())
+        else:
+            serializer.save()
+
     @action(detail=True, methods=["post"], url_path="check-now")
     def check_now(self, request, pk=None):
         # get_object uses get_queryset, so only the owner can start a check.
         result = check_endpoint(self.get_object())
+        if result is None:
+            raise NotFound()
         return Response(CheckResultSerializer(result).data)
+
+    @action(detail=True, pagination_class=HistoryPagination)
+    def results(self, request, pk=None):
+        results = self.get_object().results.order_by("-checked_at", "-id")
+        page = self.paginate_queryset(results)
+        return self.get_paginated_response(CheckResultSerializer(page, many=True).data)

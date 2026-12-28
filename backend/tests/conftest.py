@@ -1,8 +1,14 @@
 import socket
+from datetime import timedelta
+from io import BytesIO
 
 import pytest
+import requests
+from django.contrib.auth import get_user_model
+from requests.adapters import HTTPAdapter
 
 from endpoints import validators
+from endpoints.models import Endpoint
 
 PUBLIC_IP = "93.184.216.34"
 FAKE_DNS = {
@@ -25,3 +31,43 @@ def fake_dns(monkeypatch):
         return real_resolve_host(host)
 
     monkeypatch.setattr(validators, "resolve_host", resolve_host)
+
+
+@pytest.fixture
+def user():
+    return get_user_model().objects.create_user("a@example.com", "StrongPass123")
+
+
+@pytest.fixture
+def endpoint(user):
+    return Endpoint.objects.create(
+        user=user,
+        name="Products API",
+        url="https://api.example.com/products?page=1",
+        headers={"X-Api-Key": "secret-key-123"},
+    )
+
+
+@pytest.fixture
+def fake_send(monkeypatch):
+    """Replace the network call. Returns the list of calls that were made."""
+    calls = []
+
+    def set_reply(status_code=200, error=None):
+        def send(self, request, **kwargs):
+            calls.append((request, kwargs))
+            if error:
+                raise error
+            response = requests.Response()
+            response.status_code = status_code
+            response.headers["Location"] = "http://127.0.0.1/"
+            response.request = request
+            response.url = request.url
+            response.raw = BytesIO()
+            response.elapsed = timedelta(milliseconds=120)
+            return response
+
+        monkeypatch.setattr(HTTPAdapter, "send", send)
+        return calls
+
+    return set_reply

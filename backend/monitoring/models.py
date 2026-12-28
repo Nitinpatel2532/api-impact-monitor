@@ -21,3 +21,20 @@ class CheckResult(models.Model):
 
     def __str__(self):
         return f"{self.endpoint_id}: {self.status_code or self.error}"
+
+
+class Incident(models.Model):
+    """One period of time in which an endpoint was down."""
+
+    endpoint = models.ForeignKey(
+        "endpoints.Endpoint",
+        on_delete=models.CASCADE,
+        related_name="incidents",
+    )
+    started_at = models.DateTimeField()
+    # Empty while the endpoint is still down.
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    reason = models.CharField(max_length=255)
+
+    def __str__(self):
+        return f"{self.endpoint_id}: {self.reason}"

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import CheckResult
+from .models import CheckResult, Incident
 
 
 class CheckResultSerializer(serializers.ModelSerializer):
@@ -14,3 +14,11 @@ class CheckResultSerializer(serializers.ModelSerializer):
             "error",
             "checked_at",
         ]
+
+
+class IncidentSerializer(serializers.ModelSerializer):
+    endpoint_name = serializers.CharField(source="endpoint.name")
+
+    class Meta:
+        model = Incident
+        fields = ["id", "endpoint", "endpoint_name", "started_at", "resolved_at", "reason"]
