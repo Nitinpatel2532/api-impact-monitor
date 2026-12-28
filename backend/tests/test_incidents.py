@@ -169,3 +169,35 @@ def test_incidents_api_shows_only_own_incidents(client, other_client, endpoint, 
 
     assert other_client.get("/api/incidents/").json()["results"] == []
     assert APIClient().get("/api/incidents/").status_code == 401
+
+
+def test_status_of_an_endpoint(client, endpoint, fake_send):
+    def get_status():
+        item = client.get(f"/api/endpoints/{endpoint.id}/").json()
+        assert item == client.get("/api/endpoints/").json()[0]
+        return item["status"]
+
+    assert get_status() == "pending"
+    for status_code, expected in [(200, "up"), (500, "failing"), (500, "down"), (200, "up")]:
+        run_checks(endpoint, fake_send, status_code)
+        assert get_status() == expected
+
+    client.patch(f"/api/endpoints/{endpoint.id}/", {"is_active": False}, format="json")
+    assert get_status() == "paused"
+
+
+def test_new_endpoint_is_pending(client):
+    data = {"name": "New", "url": "https://api.example.com/"}
+    created = client.post("/api/endpoints/", data, format="json").json()
+
+    assert (created["status"], created["last_checked_at"]) == ("pending", None)
+
+
+def test_list_uses_the_same_number_of_queries_for_many_endpoints(
+    client, user, endpoint, django_assert_num_queries
+):
+    for number in range(5):
+        Endpoint.objects.create(user=user, name=f"API {number}", url=endpoint.url)
+
+    with django_assert_num_queries(1):
+        client.get("/api/endpoints/")

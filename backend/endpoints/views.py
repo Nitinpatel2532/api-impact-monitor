@@ -1,3 +1,4 @@
+from django.db.models import Exists, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import parsers, viewsets
@@ -5,6 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from monitoring.models import CheckResult, Incident
 from monitoring.pagination import HistoryPagination
 from monitoring.serializers import CheckResultSerializer
 from monitoring.services import check_endpoint
@@ -22,7 +24,18 @@ class EndpointViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         # Another user's endpoint is not in this list, so it returns 404.
-        return Endpoint.objects.filter(user=self.request.user).order_by("-id")
+        endpoints = Endpoint.objects.filter(user=self.request.user).order_by("-id")
+
+        # Read the data for "status" in the same query, not once per endpoint.
+        last_check = CheckResult.objects.filter(endpoint=OuterRef("pk")).order_by(
+            "-checked_at", "-id"
+        )
+        open_incident = Incident.objects.filter(endpoint=OuterRef("pk"), resolved_at=None)
+        return endpoints.annotate(
+            last_checked_at=Subquery(last_check.values("checked_at")[:1]),
+            last_is_success=Subquery(last_check.values("is_success")[:1]),
+            is_down=Exists(open_incident),
+        )
 
     def perform_create(self, serializer):
         # The owner comes from the token, never from the request body.

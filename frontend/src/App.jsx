@@ -2,6 +2,9 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { GuestRoute, ProtectedRoute } from './components/RouteGuards'
 import { AuthProvider } from './context/AuthContext'
 import Dashboard from './pages/Dashboard'
+import EndpointDetail from './pages/EndpointDetail'
+import { EditEndpoint, NewEndpoint } from './pages/EndpointFormPages'
+import Endpoints from './pages/Endpoints'
 import Login from './pages/Login'
 import NotFound from './pages/NotFound'
 import Register from './pages/Register'
@@ -17,6 +20,10 @@ export default function App() {
           </Route>
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/endpoints" element={<Endpoints />} />
+            <Route path="/endpoints/new" element={<NewEndpoint />} />
+            <Route path="/endpoints/:id" element={<EndpointDetail />} />
+            <Route path="/endpoints/:id/edit" element={<EditEndpoint />} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

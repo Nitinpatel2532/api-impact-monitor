@@ -16,6 +16,9 @@ class EndpointSerializer(serializers.ModelSerializer):
         required=False,
     )
     header_names = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    # The view adds this value. A new endpoint does not have it yet.
+    last_checked_at = serializers.DateTimeField(read_only=True, default=None)
 
     class Meta:
         model = Endpoint
@@ -29,11 +32,24 @@ class EndpointSerializer(serializers.ModelSerializer):
             "interval",
             "is_active",
             "next_check_at",
+            "last_checked_at",
+            "status",
         ]
         read_only_fields = ["next_check_at"]
 
     def get_header_names(self, endpoint) -> list[str]:
         return list(endpoint.headers)
+
+    def get_status(self, endpoint) -> str:
+        if not endpoint.is_active:
+            return "paused"
+        if getattr(endpoint, "is_down", False):
+            return "down"
+        last_is_success = getattr(endpoint, "last_is_success", None)
+        if last_is_success is None:
+            return "pending"
+        # One failure is not an incident yet, but it should not look healthy.
+        return "up" if last_is_success else "failing"
 
     def validate_url(self, value):
         try:

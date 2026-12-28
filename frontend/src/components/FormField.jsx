@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
-// An input with its label and error message. Extra props go to the input.
-export default function FormField({ label, error, help, ...inputProps }) {
+// An input or select with its label and error message. Extra props go to the input.
+export default function FormField({ label, error, help, as: Tag = 'input', ...inputProps }) {
   const id = useId()
   const note = error || help
 
@@ -10,9 +10,9 @@ export default function FormField({ label, error, help, ...inputProps }) {
       <label className="form-label" htmlFor={id}>
         {label}
       </label>
-      <input
+      <Tag
         id={id}
-        className={`form-control ${error ? 'is-invalid' : ''}`}
+        className={`${Tag === 'select' ? 'form-select' : 'form-control'} ${error ? 'is-invalid' : ''}`}
         aria-invalid={Boolean(error)}
         aria-describedby={note ? `${id}-note` : undefined}
         {...inputProps}

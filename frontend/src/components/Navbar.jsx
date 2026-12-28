@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 
-const LINKS = [{ to: '/', label: 'Dashboard' }]
+const LINKS = [
+  { to: '/', label: 'Dashboard' },
+  { to: '/endpoints', label: 'Endpoints' },
+]
 
 export default function Navbar() {
   const { email, logout } = useAuth()

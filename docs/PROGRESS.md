@@ -22,6 +22,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 12 | ImpactMapping API aur affected modules | Week 4 | 28 Dec 2026 | Done |
 | 13 | Email alerts: down, wapas up aur breaking change | Week 4 | 28 Dec 2026 | Done |
 | 14 | React: login, register aur token refresh | Week 5 | 28 Dec 2026 | Done |
+| 15 | React: endpoints ki list, form aur detail page | Week 5 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1307,3 +1308,85 @@ Ye checks asli browser (Edge) mein automatic script se chalaye.
 - **Context:** Logged-in user Navbar aur routes dono ko chahiye. Context se har component mein props bhejne nahi padte.
 - **Protected route security nahi hai:** Browser ka code user badal sakta hai. Asli suraksha API mein hai, jo bina token `401` deti hai.
 - **localStorage ka nuksaan:** Page mein koi galat script chal jaaye (XSS) to token padh sakti hai. `httpOnly` cookie zyada safe hai, lekin usmein CSRF ka bhi dhyan rakhna padta hai. Isliye access token sirf 30 minute ka hai.
+
+---
+
+## Step 15: Endpoints ki list, form aur detail page
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Screen | URL | Kaam |
+|---|---|---|
+| Endpoints | `/endpoints` | List, status badge, edit, pause, delete |
+| Add endpoint | `/endpoints/new` | Naya endpoint, headers ke saath |
+| Edit endpoint | `/endpoints/{id}/edit` | Badlaav karna |
+| Endpoint detail | `/endpoints/{id}` | "Check now", impact mapping, check history |
+
+1. Backend ki endpoints API mein `status` aur `last_checked_at` jode.
+2. `useApi` hook banaya, jo data laana, loading, error aur auto refresh sambhalta hai.
+3. List, check history aur status har 30 second mein apne aap refresh hote hain.
+
+Status ka matlab:
+
+| Status | Kab |
+|---|---|
+| Up | Aakhri check pass |
+| Last check failed | Aakhri check fail, lekin abhi incident nahi khula |
+| Down | Incident khula hai |
+| Paused | User ne checks roke hain |
+| Not checked yet | Abhi koi check nahi hua |
+
+### Kyun kiya
+
+Ab tak sab kuch Postman se hota tha. Ab user browser se hi API jod sakta hai aur uski haalat dekh sakta hai.
+
+### Commands
+
+```bash
+docker compose exec backend pytest -v
+cd frontend
+npm run dev
+npm run lint
+npm run build
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 183 tests, sab pass (3 naye) |
+| Browser (Edge) mein automatic flow | 20 checks, sab pass |
+| Private URL, galat header, galat mapping path | Sahi jagah error dikha |
+| Edit karne par saved header | Value bani rahi |
+| Server se connection toota | Error dikha, "Try again" se wapas chala |
+| 360px mobile width | Page sideways scroll nahi hota |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Mobile par lambe error se history ki rows bahut unchi ho rahi thi | Error ko ek line mein rakha, table apne andar scroll hoti hai |
+| History ki 50 rows ke neeche impact mapping chhup rahi thi | Mapping ko history ke upar rakha |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/endpoints/views.py` | Status ka data ek hi query mein laata hai |
+| `backend/endpoints/serializers.py` | Status tay karta hai |
+| `frontend/src/hooks/useApi.js` | Data laane wala common hook |
+| `frontend/src/pages/Endpoints.jsx` | List |
+| `frontend/src/pages/EndpointDetail.jsx` | Detail page |
+| `frontend/src/components/EndpointForm.jsx` | Add aur edit ka common form |
+| `frontend/src/components/ImpactMappings.jsx` | Mapping jodna aur hatana |
+| `frontend/src/components/CheckHistory.jsx` | History aur pages |
+
+### Kya seekha
+
+- **N+1 query problem:** Har endpoint ka status alag query se laate to 50 endpoints par 50 se zyada queries lagti. `Subquery` aur `Exists` se sab ek hi query mein aata hai, aur iska test bhi hai.
+- **Custom hook:** Loading aur error ka code har page mein dobara likhne ki jagah `useApi` mein ek baar likha.
+- **Purana response ignore karna:** User jaldi se page 2 par jaaye aur page 1 ka response baad mein aaye, to use chhod dete hain. Warna galat data dikhta.
+- **Refresh fail hone par data na hatana:** Auto refresh fail ho to purana data dikhta rehta hai, upar error aata hai.
+- **Header ki value form mein nahi aati:** API sirf header ka naam deti hai. Isliye edit form mein ya to purane headers rakho, ya sab naye daalo.

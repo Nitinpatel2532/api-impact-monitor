@@ -6,3 +6,13 @@ body {
 .auth-card {
   max-width: 420px;
 }
+
+.form-card {
+  max-width: 640px;
+}
+
+/* Lets a long URL be cut with "…" instead of making the page wider. */
+.endpoint-info {
+  flex: 1 1 260px;
+  min-width: 0;
+}

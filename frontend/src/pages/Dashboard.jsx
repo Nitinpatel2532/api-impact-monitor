@@ -1,28 +1,20 @@
-import { useEffect, useState } from 'react'
-import { client } from '../api/client'
-import { readError } from '../api/errors'
+import { Link } from 'react-router-dom'
+import { ErrorAlert, Loading } from '../components/PageStates'
+import { useApi } from '../hooks/useApi'
 
 export default function Dashboard() {
-  const [endpoints, setEndpoints] = useState(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    client
-      .get('/endpoints/')
-      .then((response) => setEndpoints(response.data))
-      .catch((requestError) => setError(readError(requestError).message))
-  }, [])
+  const { data: endpoints, error, isLoading, reload } = useApi('/endpoints/')
 
   return (
     <>
       <h1 className="h3 mb-4">Dashboard</h1>
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          {error}
-        </div>
+      {isLoading && <Loading />}
+      <ErrorAlert message={error} onRetry={reload} />
+      {endpoints && (
+        <p>
+          Endpoints you monitor: <Link to="/endpoints">{endpoints.length}</Link>
+        </p>
       )}
-      {!error && !endpoints && <p>Loading…</p>}
-      {endpoints && <p>Endpoints you monitor: {endpoints.length}</p>}
     </>
   )
 }
