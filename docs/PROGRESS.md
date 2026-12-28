@@ -24,6 +24,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 14 | React: login, register aur token refresh | Week 5 | 28 Dec 2026 | Done |
 | 15 | React: endpoints ki list, form aur detail page | Week 5 | 28 Dec 2026 | Done |
 | 16 | Dashboard, summary API aur charts | Week 5 | 28 Dec 2026 | Done |
+| 17 | Changes aur Incidents ki screens | Week 5 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1457,3 +1458,174 @@ npm run build
 - **Uptime % ka chart kyun nahi:** 0% ka bar dikhta hi nahi, yaani poora outage khaali jagah jaisa lagta. Passed aur failed checks ke chart mein outage laal dikhta hai.
 - **Timeout average mein nahi:** Jis check mein response aaya hi nahi, uska response time khaali rehta hai aur average mein nahi ginta.
 - **Lazy loading:** Badi library tabhi download hoti hai jab chart wala page khulta hai.
+
+---
+
+## Step 17: Changes aur Incidents ki screens
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Screen | URL | Kaam |
+|---|---|---|
+| Changes | `/changes` | Purana aur naya type, severity, affected modules |
+| Incidents | `/incidents` | API kab down hui, kitni der aur kyun |
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET | `/api/changes/` | Saare endpoints ke changes, `?endpoint=` aur `?severity=` filter ke saath |
+
+`/api/changes/` shuru ke plan mein nahi tha. Uske bina Changes screen ko har endpoint ke liye alag request bhejni padti.
+
+### Kyun kiya
+
+Dashboard sirf aakhri 5 breaking changes dikhata hai. Poori history dekhne aur filter karne ke liye alag screens chahiye.
+
+### Commands
+
+```bash
+docker compose exec backend pytest -v
+docker compose restart worker beat
+cd frontend
+npm run dev
+npm run lint
+npm run build
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 191 tests, sab pass (1 naya) |
+| Register, endpoint, mapping, `price` hatana, Changes mein dekhna | Poora flow browser (Edge) mein pass |
+| Dummy API down, phir theek | Incident khula, phir resolved dikha |
+| Emails | Down, up again aur breaking change ke emails Mailpit mein aaye |
+| 360px mobile width | Page sideways scroll nahi hota |
+| Lint aur production build | Pass |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Browser test ek baar ruka: `ERR_EMPTY_RESPONSE` | Django code change ke baad khud reload ho raha tha. Reload ke baad test pass hua |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/schemas/views.py` | Saare changes ki API |
+| `backend/schemas/models.py` | `with_details`, jo zaroori data kam queries mein laata hai |
+| `frontend/src/pages/Changes.jsx` | Changes screen aur filters |
+| `frontend/src/pages/Incidents.jsx` | Incidents screen |
+| `frontend/src/format.js` | Time aur duration dikhana |
+
+### Kya seekha
+
+- **Filter URL mein rakhna:** Filter `/changes?severity=breaking` jaise URL mein hai. Page reload ho ya link kisi ko bhejein, filter bana rehta hai.
+- **`select_related` aur `prefetch_related`:** Pehla join se ek hi query mein data laata hai. Doosra "ek ke kai" wale data ke liye ek alag query karta hai. Dono se N+1 problem nahi hoti.
+- **Naya field hatna bhi breaking hai:** Dummy API reset karne par `discount` hata, to ek aur breaking email aaya. Ye sahi hai, kyunki beech mein koi module us field ko use karne laga ho sakta hai.
+
+---
+
+## Week 5 Recap
+
+### Kya-kya bana
+
+| Kaam | Kahan hai |
+|---|---|
+| Axios client aur token refresh | `frontend/src/api/` |
+| Login ki jaankari | `frontend/src/context/` |
+| Data laane wala hook | `frontend/src/hooks/useApi.js` |
+| Common components | `frontend/src/components/` |
+| Saari screens | `frontend/src/pages/` |
+| Dashboard ke numbers | `backend/analytics/views.py` |
+| 191 backend tests | `backend/tests/` |
+
+### Ek screen ka safar
+
+1. User `/changes` kholta hai. `ProtectedRoute` dekhta hai ki login hai ya nahi.
+2. `useApi` hook API ko request bhejta hai, aur tab tak "Loading…" dikhta hai.
+3. Axios request mein access token lagata hai.
+4. Token expire ho to client naya token lekar request dobara bhejta hai.
+5. Data aane par list dikhti hai. Khaali ho to empty message, error ho to "Try again" button.
+
+### Week 5 ka check
+
+| Check | Result |
+|---|---|
+| Register se breaking change tak poora flow browser mein | Pass |
+| Loading, empty aur error states | Pass |
+| Mobile layout (360px) | Pass |
+
+Frontend ke automatic tests project mein nahi hain. Browser checks ek temporary script se kiye gaye.
+
+---
+
+## Week 5 Interview Questions
+
+### React
+
+**1. `useState` aur `useEffect` ka kya kaam hai?**
+
+`useState` component ka data yaad rakhta hai, aur badalne par screen dobara banti hai. `useEffect` screen banne ke baad bahar ka kaam karta hai, jaise API se data laana.
+
+**2. Custom hook kya hai, aur `useApi` kyun banaya?**
+
+Custom hook ek function hai jo doosre hooks use karta hai. Har page ko data, loading, error aur refresh chahiye tha, isliye ye code ek baar `useApi` mein likha.
+
+**3. Context kab use karte hain?**
+
+Jab ek hi data kai components ko chahiye. Logged-in user Navbar aur routes dono ko chahiye, isliye `AuthContext` banaya. Redux ki zaroorat nahi padi, kyunki common data bahut kam hai.
+
+**4. `useEffect` mein cleanup kyun lagaya?**
+
+User page 1 se page 2 par jaaye aur page 1 ka response baad mein aaye, to galat data dikh sakta hai. Cleanup purani request ko "ab zaroori nahi" mark karta hai. Auto refresh ka timer bhi cleanup mein band hota hai.
+
+**5. List mein `key` kyun chahiye?**
+
+React `key` se pehchaanta hai ki kaunsa item naya hai, badla hai ya hata hai. Database ki `id` achhi key hai, kyunki wo badalti nahi.
+
+### Login
+
+**6. Access token expire hone par kya hota hai?**
+
+API `401` deti hai. Axios interceptor refresh token se naya access token leta hai aur wahi request dobara bhejta hai. User ko kuch pata nahi chalta.
+
+**7. 5 requests ko ek saath `401` mile to?**
+
+Pehli request refresh shuru karti hai, baaki usi promise ka wait karti hain. Isliye refresh ek hi baar hota hai.
+
+**8. Token localStorage mein rakhna safe hai?**
+
+Poori tarah nahi. XSS ho jaaye to script token padh sakti hai. React text ko escape karta hai aur access token 30 minute ka hai, isse khatra kam hota hai. Zyada safe tareeka `httpOnly` cookie hai.
+
+**9. Protected route hai, to API mein login check kyun?**
+
+Browser ka code user ke haath mein hai, wo use badal sakta hai. Protected route sirf achha anubhav deta hai. Data ki suraksha API karti hai.
+
+**10. CORS kya hai?**
+
+Browser ek website ko doosre origin ki API ka response padhne se rokta hai, jab tak wo API allow na kare. Frontend `5173` par aur backend `8000` par hai, isliye Django mein `localhost:5173` allow kiya.
+
+### Data aur performance
+
+**11. N+1 query problem kya hai aur kaise roki?**
+
+Ek query se list aati hai, phir har item ke liye alag query chalti hai. Endpoints ki list mein `Subquery` aur `Exists` lagaya, changes mein `select_related` aur `prefetch_related`. Queries ki ginti ke tests bhi hain.
+
+**12. Dashboard ke numbers backend mein kyun nikaale?**
+
+Ek din mein hazaaron check results ho sakte hain. Sab browser ko bhejna slow hota. Database `Count` aur `Avg` jaldi karta hai aur sirf 24 ghante ke numbers bhejta hai.
+
+**13. Lazy loading kahan use ki?**
+
+Recharts badi library hai. Use `React.lazy` se alag file mein rakha, isliye wo tabhi download hoti hai jab chart wala page khulta hai.
+
+**14. Filter ko URL mein kyun rakha?**
+
+Reload karne par filter bana rehta hai, back button kaam karta hai, aur endpoint page se seedha filtered link de sakte hain.
+
+**15. Screen par naya data kaise aata hai?**
+
+`useApi` har 30 second mein dobara request karta hai, aur tab chhupa ho to nahi karta. WebSocket se turant aata, lekin yahan checks minute mein ek baar hote hain, isliye polling kaafi aur simple hai.

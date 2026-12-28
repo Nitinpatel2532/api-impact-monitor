@@ -20,4 +20,5 @@ urlpatterns = [
     path("api/endpoints/", include("endpoints.urls")),
     path("api/analytics/", include("analytics.urls")),
     path("api/", include("monitoring.urls")),
+    path("api/", include("schemas.urls")),
 ]

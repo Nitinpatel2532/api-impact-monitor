@@ -65,13 +65,9 @@ class EndpointViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, pagination_class=HistoryPagination)
     def changes(self, request, pk=None):
-        endpoint = self.get_object()
-        changes = endpoint.schema_changes.select_related("old_version", "new_version")
-        page = self.paginate_queryset(changes.order_by("-id"))
-        serializer = SchemaChangeSerializer(
-            page, many=True, context={"mappings": list(endpoint.impact_mappings.all())}
-        )
-        return self.get_paginated_response(serializer.data)
+        changes = self.get_object().schema_changes.with_details().order_by("-id")
+        page = self.paginate_queryset(changes)
+        return self.get_paginated_response(SchemaChangeSerializer(page, many=True).data)
 
     @action(detail=True, methods=["get", "post"])
     def impacts(self, request, pk=None):

@@ -129,3 +129,33 @@ def test_other_users_and_other_endpoints_are_separate(client, user, url, endpoin
     assert client.delete(f"{url}{mapping.id}/").status_code == 404
     assert APIClient().get(url).status_code == 401
     assert ImpactMapping.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_all_changes_api(client, user, endpoint, fake_send, django_assert_num_queries):
+    second = Endpoint.objects.create(user=user, name="Second", url=endpoint.url)
+    ImpactMapping.objects.create(endpoint=endpoint, module_name="Cart", field_path="price")
+    for item in (endpoint, second):
+        for data in ({"price": 1}, {"price": "1", "new": 1}):
+            fake_send(200, data=data)
+            check_endpoint(item)
+
+    def get(**filters):
+        return client.get("/api/changes/", filters).json()["results"]
+
+    # Count, changes with versions, and mappings. Not more queries for more changes.
+    with django_assert_num_queries(3):
+        assert len(get()) == 4
+    breaking = get(severity="breaking")
+    assert [(item["endpoint_name"], item["affected_modules"]) for item in breaking] == [
+        ("Second", []),  # The mapping belongs to the other endpoint.
+        ("Products API", ["Cart"]),
+    ]
+    assert {item["endpoint"] for item in get(endpoint=second.id)} == {second.id}
+    assert client.get("/api/changes/", {"endpoint": "abc"}).status_code == 404
+
+    client.force_authenticate(
+        get_user_model().objects.create_user("b@example.com", "StrongPass123")
+    )
+    assert get() == get(endpoint=endpoint.id) == []
+    assert APIClient().get("/api/changes/").status_code == 401

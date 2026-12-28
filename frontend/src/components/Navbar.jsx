@@ -5,6 +5,8 @@ import { useAuth } from '../context/useAuth'
 const LINKS = [
   { to: '/', label: 'Dashboard' },
   { to: '/endpoints', label: 'Endpoints' },
+  { to: '/changes', label: 'Changes' },
+  { to: '/incidents', label: 'Incidents' },
 ]
 
 export default function Navbar() {

@@ -22,3 +22,21 @@ const CHANGE_LABELS = {
 }
 
 export const formatChangeType = (changeType) => CHANGE_LABELS[changeType] ?? changeType
+
+// "2 h 5 min". Without an end it counts until now.
+export function formatDuration(start, end) {
+  const minutes = Math.floor((new Date(end ?? Date.now()) - new Date(start)) / 60000)
+  if (minutes < 1) return 'Less than a minute'
+
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const parts = [
+    [days, 'd'],
+    [hours, 'h'],
+    [minutes % 60, 'min'],
+  ]
+  return parts
+    .filter(([value]) => value > 0)
+    .map(([value, unit]) => `${value} ${unit}`)
+    .join(' ')
+}

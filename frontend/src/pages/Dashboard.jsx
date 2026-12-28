@@ -48,7 +48,10 @@ function RecentBreakingChanges({ changes }) {
   return (
     <section className="card">
       <div className="card-body">
-        <h2 className="h5 mb-3">Recent breaking changes</h2>
+        <div className="d-flex justify-content-between align-items-baseline mb-3">
+          <h2 className="h5 mb-0">Recent breaking changes</h2>
+          <Link to="/changes">All changes</Link>
+        </div>
         {changes.length === 0 && <Empty title="No breaking changes found" />}
         <ul className="list-group list-group-flush">
           {changes.map((change) => (

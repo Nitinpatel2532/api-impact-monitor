@@ -50,6 +50,7 @@ export default function EndpointDetail() {
               <div className="text-body-secondary">
                 {endpoint.is_active ? formatInterval(endpoint.interval) : 'Automatic checks are paused'}
               </div>
+              <Link to={`/changes?endpoint=${id}`}>Schema changes</Link>
             </div>
             <div>
               <button

@@ -26,6 +26,14 @@ class SchemaVersion(models.Model):
         return f"{self.endpoint_id}: v{self.version}"
 
 
+class SchemaChangeQuerySet(models.QuerySet):
+    def with_details(self):
+        """Load all that SchemaChangeSerializer needs, without a query per change."""
+        return self.select_related("endpoint", "old_version", "new_version").prefetch_related(
+            "endpoint__impact_mappings"
+        )
+
+
 class SchemaChange(models.Model):
     """One difference between two versions. See SEVERITY in comparator.py."""
 
@@ -41,6 +49,8 @@ class SchemaChange(models.Model):
     field_path = models.TextField()
     change_type = models.CharField(max_length=30)
     severity = models.CharField(max_length=10)
+
+    objects = SchemaChangeQuerySet.as_manager()
 
     def __str__(self):
         return f"{self.field_path}: {self.change_type} ({self.severity})"

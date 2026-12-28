@@ -5,8 +5,9 @@ from .models import SchemaChange
 
 
 class SchemaChangeSerializer(serializers.ModelSerializer):
-    """Needs the endpoint's impact mappings in its context."""
+    """Use it with SchemaChange.objects.with_details()."""
 
+    endpoint_name = serializers.CharField(source="endpoint.name")
     old_version = serializers.IntegerField(source="old_version.version")
     new_version = serializers.IntegerField(source="new_version.version")
     # Empty when the field does not exist in that version.
@@ -19,6 +20,8 @@ class SchemaChangeSerializer(serializers.ModelSerializer):
         model = SchemaChange
         fields = [
             "id",
+            "endpoint",
+            "endpoint_name",
             "field_path",
             "change_type",
             "severity",
@@ -38,5 +41,5 @@ class SchemaChangeSerializer(serializers.ModelSerializer):
 
     def get_affected_modules(self, change) -> list[str]:
         return find_affected_modules(
-            change.field_path, change.severity, self.context["mappings"]
+            change.field_path, change.severity, change.endpoint.impact_mappings.all()
         )
