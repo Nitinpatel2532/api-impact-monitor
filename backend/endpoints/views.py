@@ -1,9 +1,10 @@
+from django.conf import settings
 from django.db.models import Exists, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import parsers, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from monitoring.models import CheckResult, Incident
@@ -38,6 +39,9 @@ class EndpointViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
+        limit = settings.MAX_ENDPOINTS_PER_USER
+        if self.request.user.endpoints.count() >= limit:
+            raise ValidationError({"detail": f"You can add up to {limit} endpoints."})
         # The owner comes from the token, never from the request body.
         serializer.save(user=self.request.user)
 

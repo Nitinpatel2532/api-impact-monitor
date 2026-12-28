@@ -25,6 +25,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 15 | React: endpoints ki list, form aur detail page | Week 5 | 28 Dec 2026 | Done |
 | 16 | Dashboard, summary API aur charts | Week 5 | 28 Dec 2026 | Done |
 | 17 | Changes aur Incidents ki screens | Week 5 | 28 Dec 2026 | Done |
+| 18 | Free limits check aur production settings | Week 6 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1629,3 +1630,82 @@ Reload karne par filter bana rehta hai, back button kaam karta hai, aur endpoint
 **15. Screen par naya data kaise aata hai?**
 
 `useApi` har 30 second mein dobara request karta hai, aur tab chhupa ho to nahi karta. WebSocket se turant aata, lekin yahan checks minute mein ek baar hote hain, isliye polling kaafi aur simple hai.
+
+---
+
+## Step 18: Free limits check aur production settings
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+1. Free plans ki limits official pages par dobara check ki.
+2. Live site ki settings banayi, jo `DJANGO_DEBUG=False` hone par lagti hain.
+3. `start.sh` banaya, jo migrations, Celery worker, Beat aur web server ek hi container mein chalata hai.
+4. Login aur register par limit lagayi: ek IP se 1 minute mein 20 requests.
+5. Ek user ke 20 endpoints ki limit lagayi.
+6. Computer par live site jaisa container chalakar poora flow test kiya.
+
+### Free plans ki limits (28 December 2026)
+
+| Service | Limit |
+|---|---|
+| Render web service | 512 MB RAM, 0.1 CPU, mahine mein 750 ghante |
+| Render, khaali rehne par | 15 minute baad so jaati hai, jaagne mein lagbhag 1 minute |
+| Render, baaki | Shell nahi milta, SMTP ports band, mahine mein 5 GB outgoing data |
+| Render Key Value | 25 MB, 50 connections, restart par data chala jaata hai |
+| TiDB Cloud Starter | 5 GiB row storage aur 5 crore Request Units har mahine, card nahi chahiye |
+| Brevo | Roz 300 emails |
+| GitHub Actions schedule | Public repo mein 60 din activity na ho to band ho jaata hai |
+
+Sources: [Render free](https://render.com/docs/free), [Render pricing](https://render.com/pricing), [TiDB Cloud plans](https://docs.pingcap.com/tidbcloud/select-cluster-tier/), [TiDB Cloud SSL](https://docs.pingcap.com/tidbcloud/secure-connections-to-serverless-clusters/), [Brevo free plan](https://help.brevo.com/hc/en-us/articles/208580669), [GitHub Actions](https://docs.github.com/actions/managing-workflow-runs/disabling-and-enabling-a-workflow)
+
+### Kyun kiya
+
+Development settings live site par khatarnaak hain. Jaise `DEBUG=True` error page par andar ki jaankari dikhata hai. Aur galti computer par pakadna, live site par pakadne se aasaan hai.
+
+### Commands
+
+```bash
+docker compose up -d --build
+docker compose exec backend pytest -v tests/test_production.py
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 195 tests, sab pass (4 naye) |
+| Ek container mein web, worker aur Beat | Chale, sabse zyada 226 MB RAM lagi (512 MB mein se) |
+| Automatic check production settings ke saath | Pass |
+| Database SSL | Sahi certificate chala, galat certificate aur galat hostname block hue |
+| CORS | Sirf frontend ka URL allow, doosra nahi |
+| Admin page aur dummy API | Dono live settings mein band |
+| 20 se zyada login ek minute mein | `429` |
+
+Ye test local container par hua hai. Asli Render aur TiDB Cloud par test Step 19 mein hoga.
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Test script ko `406` mila | Script sirf HTML maang rahi thi, live API sirf JSON deti hai. Script theek ki |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/start.sh` | Live site par sab kuch start karta hai |
+| `backend/config/settings.py` | SSL, CORS, logs aur security settings |
+| `backend/Dockerfile` | Image ab `start.sh` chalati hai |
+| `docker-compose.yml` | Computer par pehle ki tarah `runserver` |
+| `.gitattributes` | `.sh` files mein Linux wali line endings |
+| `backend/tests/test_production.py` | Limits aur live settings ke tests |
+
+### Kya seekha
+
+- **`runserver` live site par kyun nahi:** Wo sirf development ke liye bana hai. `gunicorn` asli web server hai.
+- **`VERIFY_IDENTITY`:** Sirf encryption kaafi nahi. Ye bhi dekhna padta hai ki saamne wala server asli hai, isliye certificate aur hostname dono check hote hain.
+- **Same image, alag settings:** Computer aur live site par code same hai. Fark sirf environment variables ka hai.
+- **CORS list:** Live site par sirf hamara frontend API ka response padh sakta hai.
+- **Rate limit kyun:** Koi script hazaaron passwords try na kar sake. Ginti server ki memory mein hai, isliye restart par zero ho jaati hai, aur header badalkar isse bacha ja sakta hai. Ye pehli deewar hai, poori suraksha nahi.

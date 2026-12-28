@@ -69,6 +69,14 @@ DATABASES = {
     }
 }
 
+# TiDB Cloud accepts only encrypted connections. This also checks that we talk
+# to the real server: its certificate must be valid and match the host name.
+MYSQL_SSL_CA = os.environ.get("MYSQL_SSL_CA")
+if MYSQL_SSL_CA:
+    DATABASES["default"]["OPTIONS"].update(
+        ssl_mode="VERIFY_IDENTITY", ssl={"ca": MYSQL_SSL_CA}
+    )
+
 AUTH_USER_MODEL = "accounts.User"
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -85,14 +93,21 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # Only for views with throttle_scope = "auth". Slows down password guessing.
+    "DEFAULT_THROTTLE_RATES": {"auth": "20/min"},
 }
+
+# The free server may be stopped if it makes too many outgoing calls.
+MAX_ENDPOINTS_PER_USER = 20
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 }
 
-CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]
+CORS_ALLOWED_ORIGINS = os.environ.get(
+    "CORS_ALLOWED_ORIGINS", "http://localhost:5173"
+).split(",")
 
 REDIS_URL = os.environ["REDIS_URL"]
 
@@ -140,3 +155,21 @@ CELERY_BEAT_SCHEDULE = {
 
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+if not DEBUG:
+    # Render handles HTTPS and tells Django about it in this header.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
+    # No browsable API pages on the live site, only JSON.
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = ["rest_framework.renderers.JSONRenderer"]
+
+    # By default Django prints errors only when DEBUG is on. Render shows this output.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "root": {"handlers": ["console"], "level": "WARNING"},
+    }

@@ -6,6 +6,7 @@ from io import BytesIO
 import pytest
 import requests
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from requests.adapters import HTTPAdapter
 
 from endpoints import validators
@@ -19,6 +20,12 @@ FAKE_DNS = {
     "mixed.example.com": [PUBLIC_IP, "127.0.0.1"],
 }
 real_resolve_host = validators.resolve_host
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    """The rate limits are counted in the cache."""
+    cache.clear()
 
 
 @pytest.fixture(autouse=True)
