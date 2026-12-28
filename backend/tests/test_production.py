@@ -1,5 +1,6 @@
 """Limits and settings that protect the live site."""
 
+import base64
 import json
 import os
 import subprocess
@@ -46,7 +47,8 @@ def test_live_settings():
         "print(json.dumps([s.DEBUG, s.CORS_ALLOWED_ORIGINS,"
         "s.DATABASES['default']['OPTIONS']['ssl_mode'],"
         "s.REST_FRAMEWORK['DEFAULT_RENDERER_CLASSES'],"
-        "'admin' in str(get_resolver().url_patterns)]))"
+        "'admin' in str(get_resolver().url_patterns)]));"
+        "from cryptography.fernet import Fernet; Fernet(s.FIELD_ENCRYPTION_KEY)"
     )
     env = {
         **os.environ,
@@ -54,6 +56,7 @@ def test_live_settings():
         "DJANGO_DEBUG": "False",
         "CORS_ALLOWED_ORIGINS": "https://one.example.com,https://two.example.com",
         "MYSQL_SSL_CA": "/ca.pem",
+        "FIELD_ENCRYPTION_KEY": base64.b64encode(b"\xfb\xff" * 16).decode(),  # Has + and /
     }
 
     output = subprocess.run(

@@ -115,7 +115,10 @@ REDIS_URL = os.environ["REDIS_URL"]
 DUMMY_API_HOST = "dummy-api.test"
 
 # Encrypts saved request headers. Changing it makes old headers unreadable.
-FIELD_ENCRYPTION_KEY = os.environ["FIELD_ENCRYPTION_KEY"]
+# Render creates keys in normal base64. Fernet needs the URL-safe kind: - and _ for + and /
+FIELD_ENCRYPTION_KEY = (
+    os.environ["FIELD_ENCRYPTION_KEY"].replace("+", "-").replace("/", "_")
+)
 
 # With a Brevo key emails are real. Without it they go to Mailpit, a local test inbox.
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
