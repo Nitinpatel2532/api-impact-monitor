@@ -21,6 +21,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 11 | SchemaVersion, SchemaChange aur changes API | Week 3 | 28 Dec 2026 | Done |
 | 12 | ImpactMapping API aur affected modules | Week 4 | 28 Dec 2026 | Done |
 | 13 | Email alerts: down, wapas up aur breaking change | Week 4 | 28 Dec 2026 | Done |
+| 14 | React: login, register aur token refresh | Week 5 | 28 Dec 2026 | Done |
 
 ---
 
@@ -1228,3 +1229,81 @@ Test ke dauraan emails server par nahi jaate, `mail.outbox` naam ki list mein ja
 **15. Alerts mein aage kya sudhaaroge?**
 
 Email verification, user ki pasand ke alert types, Slack jaise doosre channels, aur `sending` par atke alerts ko dobara uthana.
+
+---
+
+## Step 14: React mein login, register aur token refresh
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Screen | URL | Kaam |
+|---|---|---|
+| Login | `/login` | Email aur password se login |
+| Register | `/register` | Naya account, phir apne aap login |
+| Dashboard | `/` | Abhi sirf endpoints ki ginti, poora Step 16 mein banega |
+
+1. Vite ka default page hataya.
+2. Axios client banaya, jo har request mein token lagata hai.
+3. Access token expire ho to client khud naya token lekar request dobara bhejta hai.
+4. Bina login ke koi page khole to login par bhejta hai, aur login ke baad usi page par wapas laata hai.
+5. Navbar banaya, jo mobile par menu button ban jaata hai.
+
+### Kyun kiya
+
+Baaki saari screens ko logged-in user aur token chahiye. Ye base ek baar sahi ban jaaye to har screen mein dobara nahi likhna padta.
+
+### Commands
+
+```bash
+cd frontend
+npm install
+npm run dev
+npm run lint
+npm run build
+```
+
+Phir http://localhost:5173 kholo. Backend bhi chalna chahiye.
+
+### Result
+
+Ye checks asli browser (Edge) mein automatic script se chalaye.
+
+| Check | Result |
+|---|---|
+| Bina login dashboard kholna | Login page par bheja |
+| Galat password, kamzor password | Sahi error message dikha |
+| Register, page reload, logout | Pass |
+| Expired access token | Apne aap refresh hua, 2 requests par sirf 1 refresh call |
+| Dono tokens kharab | Login page par bheja |
+| Server band | Message dikha, logout nahi hua |
+| 360px mobile width | Menu khulta hai, sideways scroll nahi |
+| Lint aur production build | Pass |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Lint warning: ek file se component aur hook dono export ho rahe the | `useAuth` ko alag file mein rakha |
+| Code padhte waqt mila: refresh par server ka `500` aata to user logout ho jaata | Ab sirf `400` ya `401` par logout hota hai |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `frontend/src/api/client.js` | Axios client aur token refresh |
+| `frontend/src/api/tokens.js` | Tokens save karna aur hatana |
+| `frontend/src/api/errors.js` | Django ke errors ko form ke liye badalta hai |
+| `frontend/src/context/AuthContext.jsx` | Login, register aur logout |
+| `frontend/src/components/RouteGuards.jsx` | Kaunsa page kis user ke liye hai |
+| `frontend/src/components/AuthForm.jsx` | Login aur register ka common form |
+| `frontend/src/App.jsx` | Saare routes |
+
+### Kya seekha
+
+- **Interceptor:** Axios har request aur response ko isse guzaarta hai. Token lagana aur refresh karna ek hi jagah likha hai.
+- **Ek hi refresh:** Kai requests ko ek saath `401` mile to sab ek hi refresh ka wait karti hain.
+- **Context:** Logged-in user Navbar aur routes dono ko chahiye. Context se har component mein props bhejne nahi padte.
+- **Protected route security nahi hai:** Browser ka code user badal sakta hai. Asli suraksha API mein hai, jo bina token `401` deti hai.
+- **localStorage ka nuksaan:** Page mein koi galat script chal jaaye (XSS) to token padh sakti hai. `httpOnly` cookie zyada safe hai, lekin usmein CSRF ka bhi dhyan rakhna padta hai. Isliye access token sirf 30 minute ka hai.
