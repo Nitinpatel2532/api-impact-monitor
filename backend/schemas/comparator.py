@@ -72,3 +72,24 @@ def get_parent(path, schema):
         if path in schema:
             return path
     return ROOT
+
+
+def merge_schemas(old, new):
+    """Return the new schema, plus what the new response could not show.
+
+    Without this, a list that is empty for one check would lose its fields, and a
+    value that is sometimes null would give the same warning again and again.
+    """
+    merged = dict(new)
+    for path in sorted(old):  # Parents come before their children.
+        if path in new:
+            if "type_changed" not in compare_types(old[path], new[path]):
+                merged[path] = sorted(set(old[path]) | set(new[path]))
+            continue
+
+        parent = get_parent(path, old)
+        parent_type = "array" if path == f"{parent}[]" else "object"
+        is_hidden = parent_type in merged.get(parent, [])
+        if is_hidden and not parent_is_object(path, old, new):
+            merged[path] = old[path]
+    return merged

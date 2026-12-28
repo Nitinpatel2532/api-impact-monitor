@@ -13,6 +13,7 @@ import hashlib
 import json
 
 ROOT = "$"
+MAX_DEPTH = 30  # Deeper fields are ignored, so a strange response cannot fill the memory.
 
 
 def get_type(value):
@@ -39,18 +40,21 @@ def extract_schema(data):
     [{"qty": 5}, {"qty": null}] gives ["integer", "null"].
     """
     types_by_path = {}
-    to_visit = [(ROOT, data)]
+    to_visit = [(ROOT, data, 0)]
 
     while to_visit:
-        path, value = to_visit.pop()
+        path, value, depth = to_visit.pop()
         types_by_path.setdefault(path, set()).add(get_type(value))
+        if depth == MAX_DEPTH:
+            continue
 
         if isinstance(value, dict):
             for key, child in value.items():
-                to_visit.append((key if path == ROOT else f"{path}.{key}", child))
+                child_path = key if path == ROOT else f"{path}.{key}"
+                to_visit.append((child_path, child, depth + 1))
         elif isinstance(value, list):
             # All items share one path, so 100 items do not create 100 paths.
-            to_visit.extend((f"{path}[]", item) for item in value)
+            to_visit.extend((f"{path}[]", item, depth + 1) for item in value)
 
     return {path: sorted(types) for path, types in sorted(types_by_path.items())}
 

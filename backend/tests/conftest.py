@@ -1,3 +1,4 @@
+import json
 import socket
 from datetime import timedelta
 from io import BytesIO
@@ -54,7 +55,7 @@ def fake_send(monkeypatch):
     """Replace the network call. Returns the list of calls that were made."""
     calls = []
 
-    def set_reply(status_code=200, error=None):
+    def set_reply(status_code=200, error=None, data=None, body=b""):
         def send(self, request, **kwargs):
             calls.append((request, kwargs))
             if error:
@@ -64,7 +65,7 @@ def fake_send(monkeypatch):
             response.headers["Location"] = "http://127.0.0.1/"
             response.request = request
             response.url = request.url
-            response.raw = BytesIO()
+            response.raw = BytesIO(body if data is None else json.dumps(data).encode())
             response.elapsed = timedelta(milliseconds=120)
             return response
 

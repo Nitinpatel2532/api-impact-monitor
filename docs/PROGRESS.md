@@ -18,6 +18,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 8 | Celery worker aur Beat se automatic checks | Week 2 | 28 Dec 2026 | Done |
 | 9 | Dummy API, jiska response badal sakte hain | Week 3 | 28 Dec 2026 | Done |
 | 10 | Schema extractor aur comparator | Week 3 | 28 Dec 2026 | Done |
+| 11 | SchemaVersion, SchemaChange aur changes API | Week 3 | 28 Dec 2026 | Done |
 
 ---
 
@@ -625,7 +626,7 @@ docker compose restart worker beat
 | `CheckResult` mein rows apne aap aati hain | Pass |
 | Lagataar 2 failures par incident khulta hai | Pass |
 | Localhost aur private IP block hote hain | Pass |
-| Nayi migrations TiDB par | Baaki, deployment se pehle |
+| Nayi migrations TiDB par | Pass (local TiDB, Step 11 mein check kiya) |
 
 ---
 
@@ -819,3 +820,169 @@ docker compose exec backend pytest -v tests/test_schemas.py
 ### Limit
 
 List ke sirf kuch items mein koi field ho aur wo items agle response mein na hon, to field removed dikhega. Ulta, field sirf kuch items se hate to pata nahi chalega.
+
+---
+
+## Step 11: SchemaVersion, SchemaChange aur changes API
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET | `/api/endpoints/{id}/changes/` | Ek endpoint ke schema changes, purane aur naye type ke saath |
+
+1. `SchemaVersion` aur `SchemaChange` models banaye.
+2. Har check ke baad 2xx JSON response ka schema pichhle version se compare hota hai.
+3. Naya version tabhi banta hai jab structure badle.
+4. `merge_schemas` banaya, jo wo jaankari yaad rakhta hai jo naye response mein dikhi nahi.
+5. Response ki limit rakhi: 1 MB size, 30 level gehrai.
+
+### Kyun kiya
+
+Step 10 ke functions sirf compare karte the. Ab ye automatic checks se jude hain, to change apne aap pakda aur save hota hai.
+
+### Commands
+
+```bash
+docker compose exec backend python manage.py makemigrations schemas
+docker compose exec backend python manage.py migrate
+docker compose restart worker beat
+docker compose exec backend pytest -v
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 149 tests, sab pass (25 naye) |
+| Dummy API se `price` hataya | Agle automatic check mein `data.price`, removed, breaking save hua |
+| `404` ya `500` response | Compare nahi hua |
+| HTML, khaali ya 1 MB se bada response | Compare nahi hua, check ka result save hua |
+| TiDB (temporary Docker container) | Saari 23 migrations aur 149 tests pass |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/schemas/models.py` | Dono models |
+| `backend/schemas/services.py` | Naya version aur changes save karta hai |
+| `backend/schemas/comparator.py` | `merge_schemas` |
+| `backend/monitoring/services.py` | Response padhna aur schema save karna |
+| `backend/tests/test_schema_changes.py` | Is step ke tests |
+
+### Kya seekha
+
+- **Sirf hash compare karna kaafi nahi tha:** `email` kabhi null aur kabhi text aaye to har baar naya version aur wahi warning banti. Merge ke baad `email` ko "string ya null" yaad rakhte hain, isliye warning ek hi baar aati hai.
+- **Khaali list ke baad bhi change pakadna:** List beech mein khaali aayi aur phir bina `price` ke bhari, tab bhi `price` removed milta hai.
+- **Savepoint:** Schema save karne mein error aaye to sirf wahi hissa wapas hota hai. Check ka result aur incident phir bhi save rehte hain.
+- **Bahar ke response par bharosa nahi:** Koi API bahut bada ya bahut gehra JSON bhej sakti hai, isliye size aur gehrai ki limit hai.
+
+---
+
+## Week 3 Recap
+
+### Kya-kya bana
+
+| Kaam | Kahan hai |
+|---|---|
+| Dummy API | `dummy_api/app.py` |
+| JSON se schema | `backend/schemas/extractor.py` |
+| Compare, severity aur merge | `backend/schemas/comparator.py` |
+| Version aur changes save karna | `backend/schemas/models.py`, `backend/schemas/services.py` |
+| Changes API | `backend/endpoints/views.py`, `backend/schemas/serializers.py` |
+| 149 automatic tests | `backend/tests/` |
+
+### Ek schema change ka safar
+
+1. Worker API call karta hai aur `CheckResult` save karta hai.
+2. Response 2xx aur JSON ho to extractor uske field paths aur types nikaalta hai.
+3. Naya schema purane ke saath merge hota hai aur uska hash banta hai.
+4. Hash same ho to kuch save nahi hota.
+5. Hash alag ho to naya `SchemaVersion` banta hai, aur comparator ke changes `SchemaChange` mein jaate hain.
+
+### Week 3 ka check
+
+| Check | Result |
+|---|---|
+| `price` hatane par "removed, breaking" save hota hai | Pass |
+| Har rule ka test | Pass |
+| Error response compare nahi hota | Pass |
+| Migrations aur tests TiDB par | Pass (local TiDB) |
+
+---
+
+## Week 3 Interview Questions
+
+### Schema nikaalna
+
+**1. Status code `200` hai, phir bhi schema check kyun chahiye?**
+
+API `200` dekar bhi ek field hata sakti hai ya uska type badal sakti hai. Usse frontend toot sakta hai. Uptime monitoring ye nahi pakadti.
+
+**2. Extractor kya karta hai?**
+
+JSON mein har field ka path aur type nikaalta hai, jaise `data.items[].price` ka `integer`. Values save nahi hoti, isliye sirf price badalne par koi change nahi banta.
+
+**3. List ko kaise handle kiya?**
+
+Saare items ek hi path `items[]` mein jud jaate hain. 100 items se 100 paths nahi bante. Items mein alag types hon to path ke saath saare types rakhte hain.
+
+**4. Ek path ke saath types ki list kyun hai, ek type kyun nahi?**
+
+Ek hi field kisi item mein number aur kisi mein null ho sakta hai. Dono sahi hain, isliye dono yaad rakhne padte hain.
+
+### Compare karna
+
+**5. Breaking, warning aur safe ka fark kya hai?**
+
+Field hatna ya type badalna breaking hai, kyunki purana code toot sakta hai. Null aana ya integer ka decimal banna warning hai. Naya field safe hai, kyunki purana code use padhta hi nahi.
+
+**6. Null aana breaking kyun nahi, warning kyun hai?**
+
+Ek response dekhkar pata nahi chalta ki field optional hai ya API sach mein badli hai. Isliye user ko batate hain, lekin breaking nahi bolte.
+
+**7. `items` khaali list aa jaaye to kya uske fields removed maane jaate hain?**
+
+Nahi. Field tabhi removed hai jab uska parent abhi bhi object ho aur field usmein na ho. Khaali list mein field dikhta hi nahi.
+
+**8. Field ka naam badal jaaye to kya dikhega?**
+
+Do changes: purana naam removed (breaking) aur naya naam added (safe). System pakka nahi bol sakta ki ye rename hai.
+
+### Save karna
+
+**9. `schema_hash` kyun rakha?**
+
+Hash se ek chhoti string compare karke pata chal jaata hai ki structure badla ya nahi. Same ho to naya version nahi banta. Hash banane se pehle keys sort hoti hain, isliye JSON mein keys ka order badalne se fark nahi padta.
+
+**10. `merge_schemas` ki zaroorat kyun padi?**
+
+Koi field kabhi null aur kabhi text aaye to bina merge ke har baar naya version aur warning banti. Merge se version mein ab tak dikhe saare types rehte hain. Removed field aur badla hua type merge mein nahi rakhte.
+
+**11. Error page ko schema change kyun nahi maante?**
+
+`500` ke response mein `{"error": "..."}` jaisa alag JSON aata hai. Use compare karte to saare fields removed dikhte. Wo outage hai, uske liye incident hai.
+
+**12. Schema save karne mein error aaye to monitoring ka kya hota hai?**
+
+Schema alag savepoint mein save hota hai. Error par sirf wahi wapas hota hai aur log mein likha jaata hai. Check ka result aur incident save rehte hain.
+
+**13. Response par size aur gehrai ki limit kyun hai?**
+
+Monitored API hamare control mein nahi hai. Bahut bada JSON server ki memory bhar sakta hai, aur free server par sirf 512 MB hai.
+
+### Testing aur limits
+
+**14. Comparator ko database se alag kyun rakha?**
+
+Wo do dictionaries leta hai aur changes ki list deta hai. Isliye test likhna aasaan hai aur saare rules 1 second se kam mein test ho jaate hain.
+
+**15. Is tareeke ki limit kya hai?**
+
+Schema asli responses dekhkar banta hai, API ki documentation se nahi. List ke sirf kuch items mein aane wala optional field kabhi galti se removed dikh sakta hai. Behtar tareeka hoga ki kai responses dekhkar optional fields pehchaane jaayein.

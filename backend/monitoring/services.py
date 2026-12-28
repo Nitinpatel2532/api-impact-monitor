@@ -1,19 +1,26 @@
 """Checks monitored endpoints, saves the results and tracks incidents."""
 
+import json
+import logging
+import time
 from datetime import timedelta
 from urllib.parse import urlsplit
 
 import requests
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 from requests.adapters import HTTPAdapter
 
 from endpoints.models import Endpoint
 from endpoints.validators import UnsafeURLError, get_safe_ip
+from schemas.services import save_schema
 
 from .models import CheckResult, Incident
 
+logger = logging.getLogger(__name__)
+
 TIMEOUT_SECONDS = 10
+MAX_BODY_BYTES = 1024 * 1024
 FAILURES_TO_OPEN_INCIDENT = 2
 
 
@@ -31,7 +38,10 @@ class HostnameAdapter(HTTPAdapter):
 
 
 def call_url(method, url, headers):
-    """Call the URL without following redirects. Only the headers are downloaded."""
+    """Call the URL without following redirects.
+
+    Returns the response and its JSON. The JSON is None if it cannot be compared.
+    """
     ip = get_safe_ip(url)
 
     # Connect to the exact IP we just checked. With the hostname, requests would
@@ -52,7 +62,25 @@ def call_url(method, url, headers):
             allow_redirects=False,
             stream=True,
         ) as response:
-            return response
+            return response, read_json(response) if is_2xx(response) else None
+
+
+def is_2xx(response):
+    return 200 <= response.status_code < 300
+
+
+def read_json(response):
+    """Return the parsed body, or None if it is too big, too slow or not JSON."""
+    body = b""
+    deadline = time.monotonic() + TIMEOUT_SECONDS
+    try:
+        for chunk in response.iter_content(chunk_size=64 * 1024):
+            body += chunk
+            if len(body) > MAX_BODY_BYTES or time.monotonic() > deadline:
+                return None
+        return json.loads(body)
+    except (requests.RequestException, ValueError, RecursionError):
+        return None
 
 
 def check_endpoint(endpoint):
@@ -61,8 +89,9 @@ def check_endpoint(endpoint):
     Returns None if the endpoint was deleted while the check was running.
     """
     result = CheckResult(endpoint=endpoint, is_success=False)
+    data = None
     try:
-        response = call_url(endpoint.method, endpoint.url, endpoint.headers)
+        response, data = call_url(endpoint.method, endpoint.url, endpoint.headers)
     except UnsafeURLError as error:
         result.error = str(error)
     except requests.Timeout:
@@ -76,7 +105,7 @@ def check_endpoint(endpoint):
     else:
         result.status_code = response.status_code
         result.response_time_ms = round(response.elapsed.total_seconds() * 1000)
-        result.is_success = 200 <= response.status_code < 300
+        result.is_success = is_2xx(response)
         if not result.is_success:
             result.error = f"Expected a 2xx status, got {response.status_code}."
 
@@ -86,7 +115,18 @@ def check_endpoint(endpoint):
             return None
         result.save()
         update_incident(result)
+        if data is not None:
+            save_schema_safely(endpoint, data)
     return result
+
+
+def save_schema_safely(endpoint, data):
+    """A response we cannot save must not stop the up/down monitoring."""
+    try:
+        with transaction.atomic():  # On an error, only the schema is rolled back.
+            save_schema(endpoint, data)
+    except (DatabaseError, UnicodeError):
+        logger.exception("Could not save the schema of endpoint %s", endpoint.id)
 
 
 def update_incident(result):

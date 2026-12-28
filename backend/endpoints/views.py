@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from monitoring.pagination import HistoryPagination
 from monitoring.serializers import CheckResultSerializer
 from monitoring.services import check_endpoint
+from schemas.serializers import SchemaChangeSerializer
 
 from .models import Endpoint
 from .serializers import EndpointSerializer
@@ -47,3 +48,13 @@ class EndpointViewSet(viewsets.ModelViewSet):
         results = self.get_object().results.order_by("-checked_at", "-id")
         page = self.paginate_queryset(results)
         return self.get_paginated_response(CheckResultSerializer(page, many=True).data)
+
+    @action(detail=True, pagination_class=HistoryPagination)
+    def changes(self, request, pk=None):
+        changes = (
+            self.get_object()
+            .schema_changes.select_related("old_version", "new_version")
+            .order_by("-id")
+        )
+        page = self.paginate_queryset(changes)
+        return self.get_paginated_response(SchemaChangeSerializer(page, many=True).data)
