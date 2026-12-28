@@ -44,7 +44,7 @@ def test_live_settings():
     code = (
         "import django, json; django.setup();"
         "from django.conf import settings as s; from django.urls import get_resolver;"
-        "print(json.dumps([s.DEBUG, s.CORS_ALLOWED_ORIGINS,"
+        "print(json.dumps([s.DEBUG, s.ALLOWED_HOSTS, s.CORS_ALLOWED_ORIGINS,"
         "s.DATABASES['default']['OPTIONS']['ssl_mode'],"
         "s.REST_FRAMEWORK['DEFAULT_RENDERER_CLASSES'],"
         "'admin' in str(get_resolver().url_patterns)]));"
@@ -54,6 +54,8 @@ def test_live_settings():
         **os.environ,
         "DJANGO_SETTINGS_MODULE": "config.settings",
         "DJANGO_DEBUG": "False",
+        "DJANGO_ALLOWED_HOSTS": "",
+        "RENDER_EXTERNAL_HOSTNAME": "my-api.onrender.com",
         "CORS_ALLOWED_ORIGINS": "https://one.example.com,https://two.example.com",
         "MYSQL_SSL_CA": "/ca.pem",
         "FIELD_ENCRYPTION_KEY": base64.b64encode(b"\xfb\xff" * 16).decode(),  # Has + and /
@@ -65,6 +67,7 @@ def test_live_settings():
 
     assert json.loads(output) == [
         False,
+        ["", "my-api.onrender.com"],
         ["https://one.example.com", "https://two.example.com"],
         "VERIFY_IDENTITY",
         ["rest_framework.renderers.JSONRenderer"],

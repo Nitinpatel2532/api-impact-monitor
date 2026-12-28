@@ -15,11 +15,6 @@ services:
         generateValue: true
       - key: FIELD_ENCRYPTION_KEY
         generateValue: true
-      - key: DJANGO_ALLOWED_HOSTS
-        fromService:
-          type: web
-          name: api-impact-monitor-api
-          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: CORS_ALLOWED_ORIGINS
         value: https://api-impact-monitor.onrender.com
       - key: REDIS_URL
