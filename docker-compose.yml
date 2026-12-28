@@ -53,5 +53,18 @@ services:
       redis:
         condition: service_started
 
+  # Development only. A small API whose response we can change for the demo.
+  dummy_api:
+    image: python:3.12-slim
+    command: python -u /app/app.py
+    volumes:
+      - ./dummy_api:/app:ro
+    ports:
+      - "127.0.0.1:9000:9000"
+    networks:
+      default:
+        # Containers call it by this name. A saved URL needs a dot in the host.
+        aliases: ["dummy-api.test"]
+
 volumes:
   mysql_data:

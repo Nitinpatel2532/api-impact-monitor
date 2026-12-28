@@ -14,6 +14,7 @@ PUBLIC_IP = "93.184.216.34"
 FAKE_DNS = {
     "api.example.com": [PUBLIC_IP],
     "internal.example.com": ["10.0.0.5"],
+    "dummy-api.test": ["172.18.0.9"],
     "mixed.example.com": [PUBLIC_IP, "127.0.0.1"],
 }
 real_resolve_host = validators.resolve_host

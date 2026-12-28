@@ -4,6 +4,8 @@ import ipaddress
 import socket
 from urllib.parse import urlsplit
 
+from django.conf import settings
+
 
 class UnsafeURLError(Exception):
     """The URL must not be called. The message is safe to show to the user."""
@@ -40,7 +42,8 @@ def get_safe_ip(url):
     except (OSError, UnicodeError):
         raise UnsafeURLError("Could not find this host.")
 
+    is_dummy_api = settings.DEBUG and host == settings.DUMMY_API_HOST
     # A host can have many IPs. One internal IP is enough to block it.
-    if not ips or not all(is_public_ip(ip) for ip in ips):
+    if not ips or not (is_dummy_api or all(is_public_ip(ip) for ip in ips)):
         raise UnsafeURLError("Local, private and internal addresses are not allowed.")
     return ips[0]

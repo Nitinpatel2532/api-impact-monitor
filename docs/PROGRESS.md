@@ -16,6 +16,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 6 | URL safety, CheckResult aur check-now API | Week 2 | 28 Dec 2026 | Done |
 | 7 | Incident, run_due_checks command aur history APIs | Week 2 | 28 Dec 2026 | Done |
 | 8 | Celery worker aur Beat se automatic checks | Week 2 | 28 Dec 2026 | Done |
+| 9 | Dummy API, jiska response badal sakte hain | Week 3 | 28 Dec 2026 | Done |
 
 ---
 
@@ -696,3 +697,65 @@ Is table mein sabse zyada rows aati hain. `(endpoint, checked_at)` index se ek e
 **15. Internet ke bina monitoring ke tests kaise chalte hain?**
 
 DNS aur network call ko nakli function se badal diya hai. Isse timeout, `500` ya SSL error jab chahein bana sakte hain, aur kisi asli API par depend nahi karna padta.
+
+---
+
+## Step 9: Dummy API
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET | `http://localhost:9000/products` | Abhi ka response |
+| PUT | `http://localhost:9000/products` | Response badalna |
+| PUT | `http://localhost:9000/status` | `{"status": 500}` se API down dikhana |
+| POST | `http://localhost:9000/reset` | Shuru wala response wapas lana |
+
+1. Dummy API banayi aur Docker Compose mein jodi.
+2. URL validator mein sirf `dummy-api.test` ko, sirf development mein, allow kiya.
+
+Monitor mein endpoint add karte waqt URL `http://dummy-api.test:9000/products` dena hai. `localhost:9000` sirf Postman aur browser ke liye hai.
+
+### Kyun kiya
+
+Schema change pakadne ka demo tabhi ho sakta hai jab API ka response apne haath mein ho.
+
+### Commands
+
+```bash
+docker compose up -d
+docker compose restart worker beat
+curl http://localhost:9000/products
+docker compose exec backend pytest -v
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 85 tests, sab pass (1 naya) |
+| Dummy API ka endpoint save aur check | `201`, phir check success |
+| Status `500` karke check | Failure save hua |
+| Doosra private IP save karna | `400` |
+| `DEBUG=False` par dummy API | Block |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `dummy_api/app.py` | Dummy API |
+| `docker-compose.yml` | `dummy_api` service |
+| `backend/endpoints/validators.py` | Development wali chhoot |
+
+### Kya seekha
+
+- **Standard library:** Itni chhoti API ke liye Flask ki zaroorat nahi thi. Python ka `http.server` kaafi hai, lekin ye production ke liye nahi hai.
+- **`localhost` container ke andar:** Worker ke liye `localhost` uska apna container hai. Doosre container ko Docker network ke naam se bulate hain.
+- **`.test` naam kyun:** Django ka URL field bina dot wala naam nahi leta. `.test` testing ke liye reserved hai, isliye koi asli website is naam ki nahi ho sakti.
+- **Chhoti chhoot:** Poora private network nahi khola, sirf ek host. `DEBUG=False` hote hi wo bhi band.

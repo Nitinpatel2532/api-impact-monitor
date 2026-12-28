@@ -40,6 +40,20 @@ def test_public_url_is_allowed():
     assert get_safe_ip("https://api.example.com/products") == PUBLIC_IP
 
 
+def test_dummy_api_is_allowed_only_in_development(settings):
+    url = "http://dummy-api.test:9000/products"
+
+    settings.DEBUG = True
+    assert get_safe_ip(url) == "172.18.0.9"
+    # Every other private host stays blocked in development too.
+    with pytest.raises(UnsafeURLError):
+        get_safe_ip("http://internal.example.com/")
+
+    settings.DEBUG = False
+    with pytest.raises(UnsafeURLError):
+        get_safe_ip(url)
+
+
 @pytest.mark.django_db
 def test_private_url_cannot_be_saved(user, endpoint):
     client = APIClient()

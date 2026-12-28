@@ -95,6 +95,9 @@ CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]
 
 REDIS_URL = os.environ["REDIS_URL"]
 
+# The only private host we may call, and only when DEBUG is on.
+DUMMY_API_HOST = "dummy-api.test"
+
 # Encrypts saved request headers. Changing it makes old headers unreadable.
 FIELD_ENCRYPTION_KEY = os.environ["FIELD_ENCRYPTION_KEY"]
 
