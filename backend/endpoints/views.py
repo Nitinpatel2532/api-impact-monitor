@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import parsers, viewsets
 from rest_framework.decorators import action
@@ -10,7 +11,7 @@ from monitoring.services import check_endpoint
 from schemas.serializers import SchemaChangeSerializer
 
 from .models import Endpoint
-from .serializers import EndpointSerializer
+from .serializers import EndpointSerializer, ImpactMappingSerializer
 
 
 class EndpointViewSet(viewsets.ModelViewSet):
@@ -51,10 +52,27 @@ class EndpointViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, pagination_class=HistoryPagination)
     def changes(self, request, pk=None):
-        changes = (
-            self.get_object()
-            .schema_changes.select_related("old_version", "new_version")
-            .order_by("-id")
+        endpoint = self.get_object()
+        changes = endpoint.schema_changes.select_related("old_version", "new_version")
+        page = self.paginate_queryset(changes.order_by("-id"))
+        serializer = SchemaChangeSerializer(
+            page, many=True, context={"mappings": list(endpoint.impact_mappings.all())}
         )
-        page = self.paginate_queryset(changes)
-        return self.get_paginated_response(SchemaChangeSerializer(page, many=True).data)
+        return self.get_paginated_response(serializer.data)
+
+    @action(detail=True, methods=["get", "post"])
+    def impacts(self, request, pk=None):
+        endpoint = self.get_object()
+        if request.method == "GET":
+            mappings = endpoint.impact_mappings.order_by("module_name", "id")
+            return Response(ImpactMappingSerializer(mappings, many=True).data)
+
+        serializer = ImpactMappingSerializer(data=request.data, context={"endpoint": endpoint})
+        serializer.is_valid(raise_exception=True)
+        serializer.save(endpoint=endpoint)
+        return Response(serializer.data, status=201)
+
+    @action(detail=True, methods=["delete"], url_path=r"impacts/(?P<impact_id>[0-9]+)")
+    def delete_impact(self, request, pk=None, impact_id=None):
+        get_object_or_404(self.get_object().impact_mappings, id=impact_id).delete()
+        return Response(status=204)

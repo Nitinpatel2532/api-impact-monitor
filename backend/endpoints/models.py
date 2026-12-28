@@ -30,3 +30,17 @@ class Endpoint(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ImpactMapping(models.Model):
+    """Tells which module of the user's app uses which field of the response."""
+
+    endpoint = models.ForeignKey(
+        Endpoint, on_delete=models.CASCADE, related_name="impact_mappings"
+    )
+    module_name = models.CharField(max_length=100)
+    # Same format as in schemas/extractor.py, for example data.items[].price
+    field_path = models.CharField(max_length=500)
+
+    def __str__(self):
+        return f"{self.module_name}: {self.field_path}"

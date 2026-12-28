@@ -2,7 +2,7 @@ import re
 
 from rest_framework import serializers
 
-from .models import Endpoint
+from .models import Endpoint, ImpactMapping
 from .validators import UnsafeURLError, get_safe_ip
 
 HEADER_NAME = re.compile(r"[A-Za-z0-9-_]+")
@@ -50,3 +50,26 @@ class EndpointSerializer(serializers.ModelSerializer):
             if "\r" in header_value or "\n" in header_value:
                 raise serializers.ValidationError(f"{name} cannot contain a line break.")
         return value
+
+
+class ImpactMappingSerializer(serializers.ModelSerializer):
+    """Needs the endpoint in its context."""
+
+    class Meta:
+        model = ImpactMapping
+        fields = ["id", "module_name", "field_path"]
+
+    def validate_field_path(self, value):
+        # A wrong path would never match a change, and the user would not notice.
+        versions = self.context["endpoint"].schema_versions.all()
+        if versions and not any(value in version.schema for version in versions):
+            raise serializers.ValidationError(
+                "This field was not found in the API response. "
+                "Write a field inside a list like this: data.items[].price"
+            )
+        return value
+
+    def validate(self, data):
+        if self.context["endpoint"].impact_mappings.filter(**data).exists():
+            raise serializers.ValidationError("This module is already mapped to this field.")
+        return data

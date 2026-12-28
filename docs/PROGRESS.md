@@ -19,6 +19,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 9 | Dummy API, jiska response badal sakte hain | Week 3 | 28 Dec 2026 | Done |
 | 10 | Schema extractor aur comparator | Week 3 | 28 Dec 2026 | Done |
 | 11 | SchemaVersion, SchemaChange aur changes API | Week 3 | 28 Dec 2026 | Done |
+| 12 | ImpactMapping API aur affected modules | Week 4 | 28 Dec 2026 | Done |
 
 ---
 
@@ -986,3 +987,66 @@ Wo do dictionaries leta hai aur changes ki list deta hai. Isliye test likhna aas
 **15. Is tareeke ki limit kya hai?**
 
 Schema asli responses dekhkar banta hai, API ki documentation se nahi. List ke sirf kuch items mein aane wala optional field kabhi galti se removed dikh sakta hai. Behtar tareeka hoga ki kai responses dekhkar optional fields pehchaane jaayein.
+
+---
+
+## Step 12: ImpactMapping API aur affected modules
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+| Method | URL | Kaam |
+|---|---|---|
+| GET, POST | `/api/endpoints/{id}/impacts/` | Module aur field ki mapping dekhna, nayi jodna |
+| DELETE | `/api/endpoints/{id}/impacts/{impact_id}/` | Galat mapping hatana |
+
+1. `ImpactMapping` model banaya: kaunsa module kaunsa field use karta hai.
+2. `find_affected_modules` banaya, jo badle hue field se affected modules nikaalta hai.
+3. `/changes/` API mein har change ke saath `affected_modules` joda.
+
+DELETE wala URL shuru ke plan mein nahi tha. Uske bina galat mapping hatane ka koi tareeka nahi hota.
+
+### Kyun kiya
+
+Sirf "`data.price` hat gaya" jaankar developer ko khud dhoondhna padta ki app mein kya tootega. Ab module ka naam seedha milta hai.
+
+### Commands
+
+```bash
+docker compose exec backend python manage.py makemigrations endpoints -n impactmapping
+docker compose exec backend python manage.py migrate
+docker compose restart worker beat
+docker compose exec backend pytest -v
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 169 tests, sab pass (20 naye) |
+| Dummy API mein `price` ka type badla | Affected: Checkout page |
+| Items se `qty` hataya, Cart poora `data.items` use karta hai | Affected: Cart |
+| Naya field `discount` | Safe, koi module affected nahi |
+| Galat path `data.items.price` | `400`, sahi format ke example ke saath |
+
+### Errors aur fixes
+
+Koi error nahi aaya.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/endpoints/models.py` | `ImpactMapping` model |
+| `backend/schemas/impact.py` | Badle hue field se affected modules |
+| `backend/endpoints/serializers.py` | Mapping ka data check karta hai |
+| `backend/endpoints/views.py` | Impacts API |
+| `backend/tests/test_impact.py` | Is step ke tests |
+
+### Kya seekha
+
+- **Match dono taraf:** Poora `data` hate to `data.price` wala module bhi toot sakta hai. Aur module poora `data.items` use kare to uske andar ka har change use affect karta hai.
+- **Sirf `startswith` kaafi nahi:** `data.price_old` bhi `data.price` se shuru hota hai. Isliye uske baad `.` ya `[]` hona zaroori hai.
+- **Galat path par turant error:** Galat path kabhi match nahi hota, aur user ko lagta ki sab theek hai. Isliye path ko ab tak dikhe schemas mein dhoondhte hain.
+- **Affected modules save nahi hote:** Ye har baar mapping se nikaalte hain. Isliye baad mein jodi gayi mapping purane changes par bhi lagti hai.
