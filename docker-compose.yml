@@ -27,5 +27,31 @@ services:
       redis:
         condition: service_started
 
+  # Runs the checks. Restart it after a code change: docker compose restart worker beat
+  worker:
+    build: ./backend
+    command: celery -A config worker --concurrency=2 --loglevel=info
+    env_file: .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # Sends a task every minute. Run only one, or every task is sent twice.
+  beat:
+    build: ./backend
+    command: celery -A config beat --schedule=/tmp/celerybeat-schedule --loglevel=info
+    env_file: .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
 volumes:
   mysql_data:

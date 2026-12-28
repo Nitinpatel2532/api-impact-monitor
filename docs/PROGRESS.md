@@ -15,6 +15,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 5 | TiDB par migrations aur tests check karna | Week 1 | 24 Dec 2026 | Done (local TiDB par, cloud baaki) |
 | 6 | URL safety, CheckResult aur check-now API | Week 2 | 28 Dec 2026 | Done |
 | 7 | Incident, run_due_checks command aur history APIs | Week 2 | 28 Dec 2026 | Done |
+| 8 | Celery worker aur Beat se automatic checks | Week 2 | 28 Dec 2026 | Done |
 
 ---
 
@@ -532,3 +533,166 @@ Koi error nahi aaya.
 - **API call lock ke bahar:** Call 10 second se zyada le sakti hai. Itni der database lock rakhna galat hota, isliye lock sirf result save karte waqt lagta hai.
 - **Pehle claim, phir check:** Check se pehle hi `next_check_at` aage badh jaata hai. Do runs saath chalein to ek hi run us row ko update kar paata hai.
 - **Pagination:** Har minute check ho to ek din mein 1440 rows banti hain. Sab ek saath bhejna slow hota.
+
+---
+
+## Step 8: Celery worker aur Beat se automatic checks
+
+**Date:** 28 December 2026
+
+### Kya kiya
+
+1. Celery ko Django aur Redis se joda.
+2. Do tasks banaye: `dispatch_due_checks` due endpoints ko queue mein daalta hai, `check_endpoint` ek endpoint check karta hai.
+3. Docker Compose mein `worker` aur `beat` services jodi.
+
+### Kyun kiya
+
+Checks user ke bina, background mein chalne chahiye. Har endpoint ka alag task hai, isliye ek slow API baaki sab ko nahi rokti.
+
+### Commands
+
+```bash
+docker compose up -d --build
+docker compose logs -f worker beat
+
+# worker aur beat code change apne aap nahi uthate
+docker compose restart worker beat
+```
+
+### Result
+
+| Check | Result |
+|---|---|
+| Pytest | 84 tests, sab pass (5 naye) |
+| 1 minute interval wale 2 endpoints | 14:20:00 aur 14:21:00 par apne aap check hue |
+| `404` dene wala endpoint | 2 checks ke baad incident apne aap khula |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Worker start hote hi band: `Redis transport requires redis-py versions 6.1.0 or later. You have 5.3.1` | `requirements.txt` mein `redis>=6.4,<7` kiya |
+| Code padhte waqt mila: Beat kuch millisecond pehle aa jaaye to endpoint due nahi maana jaata, aur 1 minute ka interval 2 minute ban jaata | `next_check_at` ko poore minute se gina, aur Beat ko `crontab()` se har minute ki shuruaat par chalaya |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `backend/config/celery.py` | Celery app |
+| `backend/config/settings.py` | Redis ka URL, time limit aur Beat ka schedule |
+| `backend/monitoring/tasks.py` | Dono tasks |
+| `docker-compose.yml` | `worker` aur `beat` services |
+| `backend/tests/test_tasks.py` | Is step ke tests |
+
+### Kya seekha
+
+- **Beat aur worker:** Beat sirf time par task bhejta hai, khud kaam nahi karta. Worker queue se task uthakar chalata hai.
+- **Beat ek hi:** Do Beat chalein to har task do baar jaayega.
+- **Task mein id, object nahi:** Task sirf `endpoint.id` leta hai. Worker database se taaza data padhta hai, aur encrypted headers khule roop mein Redis mein nahi jaate.
+- **`expires`:** Worker der tak band rahe to purane tasks chhod diye jaate hain, warna chalu hote hi sab ek saath chalte.
+
+---
+
+## Week 2 Recap
+
+### Kya-kya bana
+
+| Kaam | Kahan hai |
+|---|---|
+| Internal URLs ka block | `backend/endpoints/validators.py` |
+| API call, result aur incident ka logic | `backend/monitoring/services.py` |
+| `CheckResult` aur `Incident` models | `backend/monitoring/models.py` |
+| `check-now`, `results` aur `incidents` APIs | `backend/endpoints/views.py`, `backend/monitoring/views.py` |
+| Bina Celery wali command | `backend/monitoring/management/commands/run_due_checks.py` |
+| Automatic checks | `backend/config/celery.py`, `backend/monitoring/tasks.py` |
+| 84 automatic tests | `backend/tests/` |
+
+### Ek check ka safar
+
+1. Beat har minute `dispatch_due_checks` task Redis mein daalta hai.
+2. Worker ye task uthata hai aur due endpoints dhoondhta hai.
+3. Har endpoint ka `next_check_at` aage badhta hai aur uska `check_endpoint` task queue mein jaata hai.
+4. Worker URL ka IP check karta hai aur usi IP par call karta hai.
+5. `CheckResult` save hota hai. Zaroorat ho to `Incident` khulta ya band hota hai.
+
+### Week 2 ka check
+
+| Check | Result |
+|---|---|
+| `CheckResult` mein rows apne aap aati hain | Pass |
+| Lagataar 2 failures par incident khulta hai | Pass |
+| Localhost aur private IP block hote hain | Pass |
+| Nayi migrations TiDB par | Baaki, deployment se pehle |
+
+---
+
+## Week 2 Interview Questions
+
+### Celery aur Redis
+
+**1. Celery kyun use kiya?**
+
+API call mein kai second lag sakte hain, aur checks user ke bina bhi chalne chahiye. Celery ye kaam web server ke bahar, background mein karta hai.
+
+**2. Beat, worker aur Redis ka kya kaam hai?**
+
+Beat time par task bhejta hai. Redis task ko queue mein rakhta hai. Worker queue se task uthakar chalata hai.
+
+**3. Dispatch aur check ke alag tasks kyun hain?**
+
+Dispatch sirf queue bharta hai, isliye jaldi khatam hota hai. Har endpoint ka check alag task hai, to kai checks saath chal sakte hain aur ek ki failure doosre ko nahi rokti.
+
+**4. Ek endpoint ek hi waqt par do baar check hone se kaise bacha?**
+
+Check se pehle `next_check_at` aage badhate hain, us condition ke saath ki wo abhi due ho. Do runs saath aayein to update sirf ek ka chalta hai, aur wahi check karta hai.
+
+**5. Worker kuch der band rahe to kya hoga?**
+
+Us dauraan checks nahi honge. Purane tasks `expires` ki wajah se chhod diye jaate hain. Worker wapas aane par naye checks agle minute se chalte hain.
+
+**6. Task mein poora endpoint object kyun nahi bheja?**
+
+Queue mein pada data purana ho sakta hai. Id se worker taaza data padhta hai. Headers mein API keys hoti hain, wo bhi Redis mein nahi jaati.
+
+**7. `run_due_checks` command kyun banayi jab Celery hai?**
+
+Free live site khaali rahne par so jaati hai aur Celery bhi ruk jaata hai. Tab GitHub Actions ye command chalayega. Command aur Celery dono same service functions use karte hain.
+
+### Security
+
+**8. SSRF kya hai aur kaise roka?**
+
+SSRF mein attacker hamare server se internal URL par call karwata hai. Hum host ka IP nikaalkar localhost, private aur reserved ranges block karte hain. Ye save karte waqt aur har call se pehle hota hai.
+
+**9. DNS rebinding kya hai?**
+
+Check ke waqt domain public IP deta hai, aur call ke waqt private IP. Isliye hum usi IP par connect karte hain jo check hua. Asli hostname `Host` header aur SSL certificate check mein jaata hai.
+
+**10. Redirects follow kyun nahi karte?**
+
+Public URL redirect karke internal address par bhej sakta hai. Isliye `301` ko failure maante hain, aur user ko final URL dena hota hai.
+
+### Incidents aur database
+
+**11. Incident 2 failures ke baad kyun khulta hai?**
+
+Ek failure chhoti network problem ho sakti hai. 2 failures se galat alert kam hote hain. Nuksaan ye hai ki asli outage ka pata ek check der se chalta hai.
+
+**12. Do checks saath fail hon to do incidents kyun nahi bante?**
+
+Result save karte waqt `select_for_update` se endpoint ki row lock hoti hai. Doosra check wait karta hai, phir use khula incident mil jaata hai aur naya nahi banta.
+
+**13. API call transaction ke andar kyun nahi hai?**
+
+Call lambi chal sakti hai. Utni der row lock aur database connection fanse rehte. Isliye pehle call hoti hai, phir chhoti transaction mein result save hota hai.
+
+**14. `CheckResult` par index aur pagination kyun hai?**
+
+Is table mein sabse zyada rows aati hain. `(endpoint, checked_at)` index se ek endpoint ki history jaldi milti hai. Pagination se response chhota rehta hai.
+
+### Testing
+
+**15. Internet ke bina monitoring ke tests kaise chalte hain?**
+
+DNS aur network call ko nakli function se badal diya hai. Isse timeout, `500` ya SSL error jab chahein bana sakte hain, aur kisi asli API par depend nahi karna padta.

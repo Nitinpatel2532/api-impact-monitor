@@ -121,9 +121,12 @@ def claim_due_endpoints():
     due = Endpoint.objects.filter(is_active=True, next_check_at__lte=timezone.now())
     for endpoint_id, interval in list(due.values_list("id", "interval")):
         now = timezone.now()
+        # Start from the full minute. Otherwise Beat could come a few milliseconds
+        # before next_check_at, and the endpoint would wait one more minute.
+        next_check_at = now.replace(second=0, microsecond=0) + timedelta(minutes=interval)
         claimed = Endpoint.objects.filter(
             id=endpoint_id, is_active=True, next_check_at__lte=now
-        ).update(next_check_at=now + timedelta(minutes=interval))
+        ).update(next_check_at=next_check_at)
         endpoint = Endpoint.objects.filter(id=endpoint_id).first() if claimed else None
         if endpoint:
             yield endpoint

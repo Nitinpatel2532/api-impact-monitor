@@ -105,7 +105,7 @@ def test_command_checks_only_due_and_active_endpoints(user, endpoint, fake_send)
 
     endpoint.refresh_from_db()
     wait = endpoint.next_check_at - timezone.now()
-    assert timedelta(minutes=4) < wait <= timedelta(minutes=5)
+    assert timedelta(minutes=3) < wait <= timedelta(minutes=5)
 
     # It is not due any more, so a second run does nothing.
     assert "Checked 0 endpoint(s)." in run_command()

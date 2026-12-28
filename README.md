@@ -9,3 +9,5 @@ Monitors APIs, detects failures and breaking schema changes, and shows which app
 3. Run `docker compose up -d --build`
 4. Run `docker compose exec backend python manage.py migrate`
 5. Open http://localhost:8000/api/health/
+
+Checks run on their own every minute. Watch them with `docker compose logs -f worker beat`.
