@@ -1,0 +1,62 @@
+# The free server on Render sleeps when nobody visits the site, and then Celery
+# stops too. This runs the due checks from GitHub, so monitoring goes on.
+# Needs the secrets listed in "env" (Settings > Secrets and variables > Actions).
+name: Scheduled checks
+
+on:
+  schedule:
+    - cron: "17,47 * * * *" # Every 30 minutes, away from the busy full hour
+  workflow_dispatch: # "Run workflow" button
+
+permissions:
+  contents: read
+
+# Never run two at the same time.
+concurrency:
+  group: scheduled-checks
+
+jobs:
+  run-due-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Same values as on Render
+      MYSQL_HOST: ${{ secrets.MYSQL_HOST }}
+      MYSQL_USER: ${{ secrets.MYSQL_USER }}
+      MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
+      FIELD_ENCRYPTION_KEY: ${{ secrets.FIELD_ENCRYPTION_KEY }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      DEFAULT_FROM_EMAIL: ${{ secrets.DEFAULT_FROM_EMAIL }}
+      MYSQL_DATABASE: api_monitor
+      MYSQL_PORT: "4000"
+      MYSQL_SSL_CA: /etc/ssl/certs/ca-certificates.crt
+      # Settings need these two, but this command uses neither of them.
+      DJANGO_SECRET_KEY: not-used-by-this-command
+      REDIS_URL: redis://not-used:6379/0
+    steps:
+      - name: Check that all secrets are set
+        shell: bash
+        run: |
+          missing=0
+          for name in MYSQL_HOST MYSQL_USER MYSQL_PASSWORD FIELD_ENCRYPTION_KEY BREVO_API_KEY DEFAULT_FROM_EMAIL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name is not set"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - uses: actions/checkout@v7
+
+      - name: Build the same image as the live site
+        run: docker build --quiet --tag backend backend
+
+      - name: Run due checks
+        shell: bash # Turns on pipefail, so a failed command is not hidden by sed
+        run: |
+          # Logs of a public repo are public, so hide email addresses in errors.
+          docker run --rm \
+            -e MYSQL_HOST -e MYSQL_USER -e MYSQL_PASSWORD -e MYSQL_DATABASE -e MYSQL_PORT -e MYSQL_SSL_CA \
+            -e FIELD_ENCRYPTION_KEY -e BREVO_API_KEY -e DEFAULT_FROM_EMAIL -e DJANGO_SECRET_KEY -e REDIS_URL \
+            backend python manage.py run_due_checks 2>&1 \
+            | sed -E 's/[^[:space:]<>"]+@[^[:space:]<>"]+/[email hidden]/g'
