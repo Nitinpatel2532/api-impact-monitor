@@ -28,6 +28,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 18 | Free limits check aur production settings | Week 6 | 28 Dec 2026 | Done |
 | 19 | Render, TiDB Cloud aur Brevo par live deploy | Week 6 | 28 Dec 2026 | Done |
 | 20 | GitHub Actions se scheduled checks | Week 6 | 29 Dec 2026 | Done |
+| 21 | README aur screenshots | Week 6 | 29 Dec 2026 | Done |
 
 ---
 
@@ -1799,3 +1800,36 @@ Render ka free server 15 minute khaali rehne par so jaata hai, aur uske saath Ce
 
 - GitHub ka schedule late ho sakta hai. Server soya ho to 5 minute wala endpoint bhi lagbhag 30 minute mein check hota hai.
 - Public repo mein 60 din activity na ho to GitHub schedule band kar deta hai.
+
+---
+
+## Step 21: README aur screenshots
+
+**Date:** 29 December 2026
+
+### Kya kiya
+
+1. README dobara likha: problem, features, architecture diagram, design decisions, setup aur limits.
+2. Dashboard, changes, endpoint, incidents aur mobile ke 5 screenshots liye.
+3. Temporary demo account se screenshots liye aur baad mein use hata diya.
+
+### Kyun kiya
+
+Recruiter code se pehle README dekhta hai. Use 1 minute mein samajh aana chahiye ki project kya karta hai aur kyun kaam ka hai.
+
+### Result
+
+| Check | Result |
+|---|---|
+| README ka breaking change demo | Dummy API par chalaya, change pakda gaya |
+| Architecture diagram | Mermaid mein sahi bana |
+| Screenshots | Kisi asli user ka email nahi dikhta |
+
+Screenshots mein 24 ghante ki purani history sample data hai. Schema changes aur Payments API ka incident asli check code se aaye. README mein bhi likha hai ki data sample hai.
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `README.md` | Project ka parichay aur setup |
+| `docs/screenshots/` | README ki images |
