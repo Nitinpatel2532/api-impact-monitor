@@ -27,6 +27,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 17 | Changes aur Incidents ki screens | Week 5 | 28 Dec 2026 | Done |
 | 18 | Free limits check aur production settings | Week 6 | 28 Dec 2026 | Done |
 | 19 | Render, TiDB Cloud aur Brevo par live deploy | Week 6 | 28 Dec 2026 | Done |
+| 20 | GitHub Actions se scheduled checks | Week 6 | 29 Dec 2026 | Done |
 
 ---
 
@@ -1748,3 +1749,53 @@ Ye test local container par hua hai. Asli Render aur TiDB Cloud par test Step 19
 
 - **DMARC:** Gmail check karta hai ki email sach mein usi domain se aaya hai. Hamara sender Gmail address hai, isliye Brevo apna `brevosend.com` address lagata hai. Apna domain verify karna zyada bharosemand hai.
 - **`sent` ka matlab `delivered` nahi:** `AlertLog` mein `sent` ka matlab hai ki Brevo ne email le liya. Baad mein bounce ho to app ko pata nahi chalta. Iske liye Brevo ka webhook chahiye, jo abhi nahi bana hai.
+
+---
+
+## Step 20: GitHub Actions se scheduled checks
+
+**Date:** 29 December 2026
+
+### Kya kiya
+
+1. Ek workflow banaya, jo har 30 minute mein `run_due_checks` chalata hai. Ise button se bhi chala sakte hain.
+2. Database, encryption aur Brevo ki values GitHub ke Repository secrets mein rakhi.
+3. Workflow pehle dekhta hai ki saare secrets set hain, phir live site wali Docker image banakar command chalata hai.
+
+### Kyun kiya
+
+Render ka free server 15 minute khaali rehne par so jaata hai, aur uske saath Celery bhi ruk jaata hai. GitHub Actions bahar se seedha TiDB Cloud se judta hai, isliye server soya ho tab bhi checks ho sakte hain.
+
+### Result
+
+| Check | Result |
+|---|---|
+| Local test, Redis ke bina | Check hua aur result save hua |
+| Turant dobara chalaya | Same endpoint dobara check nahi hua |
+| Secrets ke bina run | Pehle step par ruka aur gayab secrets ke naam bataye |
+| GitHub par button se run | Pass, 1 minute 10 second |
+| Schedule se apne aap run | Abhi dekhna baaki hai |
+
+### Errors aur fixes
+
+| Problem | Kya kiya |
+|---|---|
+| Pehla run fail: 6 secrets nahi mile | Repository secrets mein sahi naam se jode, phir run pass hua |
+
+### Important files
+
+| File | Kaam |
+|---|---|
+| `.github/workflows/scheduled-checks.yml` | Schedule, secrets ki jaanch aur command |
+| `backend/monitoring/management/commands/run_due_checks.py` | Celery ke bina checks aur alerts chalata hai |
+
+### Kya seekha
+
+- **Do jagah se checks, phir bhi duplicate nahi:** Check se pehle `next_check_at` aage badh jaata hai. Celery aur GitHub ek saath aayein to bhi ek hi use badal paata hai.
+- **Public repo ke logs public hote hain:** Isliye error mein aane wale email address log mein chhupaye jaate hain.
+- **Fail saaf dikhna chahiye:** Secret na ho to run shuru mein hi ruk jaata hai, warna galat settings se alerts kharab ho sakte the.
+
+### Limitations
+
+- GitHub ka schedule late ho sakta hai. Server soya ho to 5 minute wala endpoint bhi lagbhag 30 minute mein check hota hai.
+- Public repo mein 60 din activity na ho to GitHub schedule band kar deta hai.
