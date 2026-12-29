@@ -29,6 +29,7 @@ Is file mein har step tabhi add hota hai jab wo test hokar sahi nikle. Project k
 | 19 | Render, TiDB Cloud aur Brevo par live deploy | Week 6 | 28 Dec 2026 | Done |
 | 20 | GitHub Actions se scheduled checks | Week 6 | 29 Dec 2026 | Done |
 | 21 | README aur screenshots | Week 6 | 29 Dec 2026 | Done |
+| 22 | Demo video aur Week 6 recap | Week 6 | 29 Dec 2026 | Script aur recap taiyar, video baaki |
 
 ---
 
@@ -1833,3 +1834,72 @@ Screenshots mein 24 ghante ki purani history sample data hai. Schema changes aur
 |---|---|
 | `README.md` | Project ka parichay aur setup |
 | `docs/screenshots/` | README ki images |
+
+---
+
+## Step 22: Demo video
+
+**Date:** 29 December 2026
+
+### Kya kiya
+
+1. 2-3 minute ke video ka script `docs/DEMO_SCRIPT.md` mein likha.
+2. Script ke app wale steps aur teeno commands browser aur PowerShell mein chalakar dekhe.
+
+### Result
+
+| Check | Result |
+|---|---|
+| `price` number se text | Breaking, "Checkout page" ke naam ke saath |
+| API down, phir theek | Incident khula, phir resolved |
+| Emails | Teeno Mailpit mein aaye |
+| Video record karna aur README mein link | Baaki |
+
+---
+
+## Week 6 Recap
+
+### Kya-kya bana
+
+| Kaam | Kahan hai |
+|---|---|
+| Live site ki settings | `backend/config/settings.py` |
+| Ek container mein web, worker aur Beat | `backend/start.sh` |
+| Render ka setup | `render.yaml` |
+| Site soyi ho tab checks | `.github/workflows/scheduled-checks.yml` |
+| README aur screenshots | `README.md`, `docs/screenshots/` |
+| Demo ka script | `docs/DEMO_SCRIPT.md` |
+
+### Week 6 ka check
+
+| Check | Result |
+|---|---|
+| Live site par register se breaking change tak | Pass |
+| Gmail par asli alert email | Pass, pehle 2 baar bounce hua tha |
+| GitHub Actions, button se | Pass |
+| GitHub Actions, schedule se | Dekhna baaki |
+| Demo video | Baaki |
+
+---
+
+## Week 6 Interview Questions
+
+**1. Free hosting par Celery kaise chalaya?**
+
+Render ke free plan mein background worker nahi milta. Isliye `start.sh` ek hi container mein web server, Celery worker aur Beat chalata hai. Bade project mein teeno alag services honge, taaki ek ke band hone se doosre par asar na pade.
+
+**2. Server so jaaye to monitoring kaise chalti hai?**
+
+GitHub Actions har 30 minute mein `run_due_checks` chalata hai, jo Celery ke bina kaam karta hai aur seedha database se judta hai. Schedule late ho sakta hai, isliye ye backup hai, exact timing ki guarantee nahi.
+
+**3. Celery aur GitHub Actions ek saath chalein to double check kyun nahi hota?**
+
+Check se pehle `next_check_at` ko ek `UPDATE` se aage badhate hain, jiski shart hai ki time abhi bhi due ho. Database ek hi ko row badalne deta hai. Doosre ko 0 rows milti hain, to wo us endpoint ko chhod deta hai.
+
+**4. Passwords aur API keys kahan rakhi hain?**
+
+Render ke environment variables aur GitHub ke secrets mein, code mein kabhi nahi. Repo public hai, isliye workflow error logs mein email address bhi chhupata hai.
+
+**5. Email `sent` dikhe par user ko na mile, to kya hua hoga?**
+
+`sent` ka matlab hai ki Brevo ne email le liya. Uske baad bhi Gmail use lauta sakta hai. Mere saath DMARC ki wajah se yahi hua tha, jo Brevo ke logs se pata chala. Sudhaar ke liye Brevo ka webhook jodna hoga aur apna domain verify karna hoga.
